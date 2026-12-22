@@ -1,9 +1,6 @@
-/**
- * menu.js - Escena de menú principal con selector de niveles
- */
-
-import { LEVELS, UI } from './constants.js';
+import { LEVELS, ASSETS } from './constants.js';
 import { showControls } from './controls.js';
+import { addJungle } from './art.js';
 
 export class LevelSelectMenu extends Phaser.Scene {
     constructor() {
@@ -12,168 +9,53 @@ export class LevelSelectMenu extends Phaser.Scene {
 
     create() {
         showControls(false);
+        addJungle(this);
         const { width, height } = this.cameras.main;
-        
-        // Fondo con color del nivel 1
-        const bgColor = LEVELS.LEVEL_COLORS[0].sky;
-        this.cameras.main.setBackgroundColor(bgColor);
-        
-        // Configurar cámara para permitir scroll
-        const levelCount = LEVELS.PRESETS.length;
-        const buttonHeight = 80;
-        const buttonSpacingY = 120;
-        const buttonWidth = 200;
-        const buttonSpacingX = 220;
-        
-        // Calcular número de columnas según el ancho de pantalla
-        // Dejar margen de 40px a cada lado, calcular cuántos botones caben
-        const availableWidth = width - 80; // Margen de 40px a cada lado
-        const cols = Math.max(1, Math.floor(availableWidth / buttonSpacingX));
-        const rows = Math.ceil(levelCount / cols);
-        
-        // Calcular altura total del contenido
-        const totalContentHeight = height * 0.4 + (rows - 1) * buttonSpacingY + buttonHeight + height * 0.1;
-        const worldHeight = Math.max(height, totalContentHeight);
-        
-        // Configurar límites del mundo y cámara para scroll
-        this.cameras.main.setBounds(0, 0, width, worldHeight);
-        this.cameras.main.setScroll(0, 0);
-        
-        // Título del juego (con scroll)
-        const title = this.add.text(width / 2, height * 0.15, '🍌 Banana Party 🍌', {
-            fontSize: Math.min(52, width / 12) + 'px',
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: '#FFD700',
-            stroke: '#000000',
-            strokeThickness: 6,
-            align: 'center'
-        });
-        title.setOrigin(0.5);
-        
-        // Calcular posición inicial para centrar el grid
-        const gridWidth = (cols - 1) * buttonSpacingX + buttonWidth;
-        const startX = (width - gridWidth) / 2 + buttonWidth / 2;
-        const startY = height * 0.4;
-        
-        this.levelButtons = [];
-        
-        for (let i = 0; i < levelCount; i++) {
-            // Calcular posición en el grid
-            const col = i % cols;
-            const row = Math.floor(i / cols);
-            const x = startX + (col * buttonSpacingX);
-            const y = startY + (row * buttonSpacingY);
-            
-            const levelNumber = i + 1;
-            const levelColors = LEVELS.LEVEL_COLORS[i % LEVELS.LEVEL_COLORS.length];
-            
-            // Crear fondo del botón con color del nivel
-            const buttonBg = this.add.graphics();
-            buttonBg.fillStyle(levelColors.grass, 1);
-            buttonBg.fillRoundedRect(
-                x - buttonWidth / 2,
-                y - buttonHeight / 2,
-                buttonWidth,
-                buttonHeight,
-                15
-            );
-            buttonBg.lineStyle(4, 0x000000, 1);
-            buttonBg.strokeRoundedRect(
-                x - buttonWidth / 2,
-                y - buttonHeight / 2,
-                buttonWidth,
-                buttonHeight,
-                15
-            );
-            
-            // Texto del botón
-            const buttonText = this.add.text(x, y, `Nivel ${levelNumber}`, {
-                fontSize: '28px',
-                fontFamily: window.FamilyV2.fontFamily,
-                fill: '#FFFFFF',
-                stroke: '#000000',
-                strokeThickness: 3,
-                align: 'center'
-            });
-            buttonText.setOrigin(0.5);
-            
-            // Crear zona interactiva
-            const buttonZone = this.add.zone(x, y, buttonWidth, buttonHeight);
-            buttonZone.setInteractive({ useHandCursor: true });
-            
-            // Efectos hover
-            buttonZone.on('pointerover', () => {
-                buttonBg.clear();
-                buttonBg.fillStyle(levelColors.dirt, 1);
-                buttonBg.fillRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonBg.lineStyle(4, 0xFFFFFF, 1);
-                buttonBg.strokeRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonText.setScale(1.1);
-            });
-            
-            buttonZone.on('pointerout', () => {
-                buttonBg.clear();
-                buttonBg.fillStyle(levelColors.grass, 1);
-                buttonBg.fillRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonBg.lineStyle(4, 0x000000, 1);
-                buttonBg.strokeRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonText.setScale(1.0);
-            });
-            
-            // Click para iniciar nivel
-            buttonZone.on('pointerup', pointer => {
-                if (pointer.getDistance() > 12) return;
+        const cols = 3, rowHeight = 110, firstY = 202;
+        const rows = Math.ceil(LEVELS.PRESETS.length / cols);
+        const worldHeight = firstY + (rows - 1) * rowHeight + 90;
+        this.cameras.main.setBounds(0, 0, width, worldHeight).setScroll(0, 0);
+        const fontFamily = FamilyV2.fontFamily;
+        this.add.image(133, 86, 'mono-idle').setScale(1.15);
+        this.add.image(670, 82, ASSETS.TEXTURE_BANANA).setScale(1.6);
+        this.add.text(400, 82, 'Banana Party', {
+            fontFamily, fontSize:'53px', fill:'#ffec78', stroke:'#153e37', strokeThickness:9,
+            shadow:{offsetY:5,color:'#0c302e',fill:true,stroke:true}
+        }).setOrigin(0.5);
+
+        this.levelButtons = LEVELS.PRESETS.map((level, i) => {
+            const x = width / 2 + (i % cols - 1) * 220;
+            const y = firstY + Math.floor(i / cols) * rowHeight;
+            const bg = this.add.graphics();
+            const paint = active => {
+                bg.clear();
+                bg.fillStyle(0x072e31, 0.85).fillRoundedRect(x-99, y-38, 198, 86, 23);
+                bg.fillStyle(active ? 0xffdf73 : 0xfff4cf).fillRoundedRect(x-99, y-43, 198, 84, 23);
+                bg.fillStyle(active ? 0x176353 : 0x0e4644).fillRoundedRect(x-95, y-39, 190, 76, 19);
+                bg.fillStyle(LEVELS.LEVEL_COLORS[i % LEVELS.LEVEL_COLORS.length].grass).fillCircle(x-74,y,8);
+            };
+            paint(false);
+            const text = this.add.text(x+9, y, `Nivel ${i+1}`, {
+                fontFamily, fontSize:'31px', fill:'#fff9d9'
+            }).setOrigin(0.5);
+            const zone = this.add.zone(x, y, 200, 90).setInteractive({useHandCursor:true});
+            zone.on('pointerover', () => paint(true));
+            zone.on('pointerout', () => paint(false));
+            zone.on('pointerup', pointer => {
+                if (pointer.getDistance() > 12 || Math.abs(pointer.downY + this.cameras.main.scrollY - y) > 45) return;
                 FamilyV2.touch();
-                // Guardar el nivel seleccionado en el registro de datos
-                this.registry.set('selectedLevel', levelNumber);
-                
-                // Iniciar el juego
+                this.registry.set('selectedLevel', i+1);
                 this.scene.start('BananaPartyGame');
             });
-            
-            // Guardar referencias para poder destruirlas después
-            this.levelButtons.push({
-                bg: buttonBg,
-                text: buttonText,
-                zone: buttonZone
-            });
-        }
-        
-        // Habilitar scroll con la rueda del ratón
-        this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY, deltaZ) => {
-            const currentScrollY = this.cameras.main.scrollY;
-            const maxScrollY = worldHeight - height;
-            const newScrollY = Phaser.Math.Clamp(currentScrollY + deltaY * 0.5, 0, maxScrollY);
-            this.cameras.main.setScroll(0, newScrollY);
+            return {bg, text, zone};
         });
+        const scroll = dy => {
+            const camera = this.cameras.main;
+            camera.scrollY = Phaser.Math.Clamp(camera.scrollY + dy, 0, worldHeight - height);
+        };
+        this.input.on('wheel', (pointer, objects, dx, dy) => scroll(dy * 0.5));
         this.input.on('pointermove', pointer => {
-            if (!pointer.isDown) return;
-            const next = this.cameras.main.scrollY - (pointer.y - pointer.prevPosition.y);
-            this.cameras.main.setScroll(0, Phaser.Math.Clamp(next, 0, worldHeight - height));
+            if (pointer.isDown) scroll(pointer.prevPosition.y - pointer.y);
         });
     }
 }

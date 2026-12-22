@@ -1,66 +1,30 @@
-/**
- * UI.js - Interfaz de usuario (contador de bananas, altura)
- */
+import { WORLD } from './constants.js';
 
-import { UI, WORLD } from './constants.js';
-
+// Keep the school lettering at CSS resolution, outside the scrolling playfield.
 export class UIManager {
     constructor(scene) {
-        this.scene = scene;
-        this.setupUI();
+        const hud = document.getElementById('mission');
+        const levels = document.getElementById('levels');
+        const open = () => scene.scene.start('LevelSelectMenu');
+        levels.addEventListener('click', open);
+        hud.hidden = false;
+        this.height = document.getElementById('altitude');
+        this.count = document.getElementById('fruit');
+        this.level = document.getElementById('stage');
+        this.updateHeight(0);
+        this.updateBananaCount(scene.bananasCollected);
+        scene.events.once('shutdown', () => {
+            hud.hidden = true;
+            levels.removeEventListener('click', open);
+        });
     }
 
-    setupUI() {
-        const { width } = this.scene.cameras.main;
-        
-        // Contador de bananas - grande y visible
-        this.bananaText = this.scene.add.text(width - UI.BANANA_TEXT_X, UI.BANANA_TEXT_Y, '🍌 0', {
-            fontSize: UI.BANANA_TEXT_FONT_SIZE,
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: UI.BANANA_TEXT_COLOR,
-            stroke: UI.BANANA_TEXT_STROKE,
-            strokeThickness: UI.BANANA_TEXT_STROKE_THICKNESS,
-            align: 'right'
-        });
-        this.bananaText.setOrigin(UI.BANANA_TEXT_ORIGIN_X, UI.BANANA_TEXT_ORIGIN_Y);
-        this.bananaText.setScrollFactor(UI.SCROLL_FACTOR);
-        this.bananaText.setDepth(100); // Depth alto para preservar entre niveles
-        
-        // Indicador de altura/progreso
-        this.heightText = this.scene.add.text(UI.HEIGHT_TEXT_X, UI.HEIGHT_TEXT_Y, 'Altura: 0m', {
-            fontSize: UI.HEIGHT_TEXT_FONT_SIZE,
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: UI.HEIGHT_TEXT_COLOR,
-            stroke: UI.HEIGHT_TEXT_STROKE,
-            strokeThickness: UI.HEIGHT_TEXT_STROKE_THICKNESS
-        });
-        this.heightText.setScrollFactor(UI.SCROLL_FACTOR);
-        this.heightText.setDepth(100); // Depth alto para preservar entre niveles
-        
-        // Indicador de nivel
-        this.levelText = this.scene.add.text(UI.HEIGHT_TEXT_X, UI.HEIGHT_TEXT_Y + 50, 'Nivel: 1', {
-            fontSize: UI.HEIGHT_TEXT_FONT_SIZE,
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: UI.HEIGHT_TEXT_COLOR,
-            stroke: UI.HEIGHT_TEXT_STROKE,
-            strokeThickness: UI.HEIGHT_TEXT_STROKE_THICKNESS
-        });
-        this.levelText.setScrollFactor(UI.SCROLL_FACTOR);
-        this.levelText.setDepth(100); // Depth alto para preservar entre niveles
+    updateBananaCount(count) { this.count.textContent = count; }
+
+    updateHeight(pixels) {
+        const text = `${Math.floor(pixels / WORLD.METERS_DIVISOR)} m`;
+        if (this.height.textContent !== text) this.height.textContent = text;
     }
 
-    updateBananaCount(count) {
-        this.bananaText.setText(`🍌 ${count}`);
-        // Sin efectos visuales
-    }
-
-    updateHeight(height) {
-        // height ya viene en píxeles desde el suelo
-        const meters = Math.floor(height / WORLD.METERS_DIVISOR);
-        this.heightText.setText(`Altura: ${meters}m`);
-    }
-    
-    updateLevel(level) {
-        this.levelText.setText(`Nivel: ${level}`);
-    }
+    updateLevel(level) { this.level.textContent = `Nivel ${level}`; }
 }

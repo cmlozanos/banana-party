@@ -95,3 +95,68 @@ html.family-v2 #touch-controls button:focus-visible { outline:3px solid #b08025;
 
 /* Match native letterbox areas to the scene rather than leaving daytime blue at night. */
 html[data-family-theme="dark"] body { background: #111f37; }
+
+/* The outer canopy fills the letterbox without stretching the playable canvas. */
+#backdrop {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    object-fit: cover;
+    opacity: .48;
+}
+html.family-v2 body { background: #062f32; }
+html.family-v2 #game-container {
+    position: relative;
+    z-index: 1;
+    background: transparent;
+}
+#game-container canvas { box-shadow: 0 0 34px #05232399; }
+#mission {
+    position: fixed;
+    z-index: 3;
+    top: 8px;
+    left: 12px;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding-left: 16px;
+    background: #063735f2;
+    border-radius: 18px;
+    color: #fff8d4;
+    font-size: 18px;
+    white-space: nowrap;
+    box-shadow: 0 3px 0 #032725;
+}
+#mission button {
+    background: #ffda62;
+    color: #452309;
+    border: none;
+    border-radius: 16px;
+    font: inherit;
+    min-height: 46px;
+    padding: 0 16px;
+    cursor: pointer;
+}
+.harvest { display: flex; align-items: center; gap: 5px; color: #ffdf67; }
+.harvest svg { width: 23px; height: 34px; }
+#touch-controls button {
+    background: linear-gradient(#2aa68a, #07524d);
+    box-shadow: inset 0 3px #ffffff57, 0 5px #043330, 0 8px 14px #00272355;
+    border-radius: 50%;
+}
+#touch-controls button:last-child {
+    background: linear-gradient(#ffe978, #ffa92c);
+    color: #57300e;
+    box-shadow: inset 0 3px #fff4b1, 0 5px #ac531b, 0 8px 14px #00272355;
+}
+#touch-controls button.pressed { transform: translateY(3px); filter: brightness(1.12); }
+@media (max-width: 620px) {
+    #mission { left: 6px; padding-left: 9px; gap: 9px; font-size: 15px; }
+    #mission button { padding: 0 9px; }
+}
+@media (max-width: 540px) {
+    #mission { top: 66px; left: 50%; transform: translateX(-50%); }
+}

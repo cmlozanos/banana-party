@@ -8,7 +8,7 @@ const root = path.resolve(__dirname, '..');
 async function startLevel(page) {
     await page.waitForFunction(() => __capturedGame.scene.isActive('LevelSelectMenu'));
     const scene = await page.evaluate(() => { const z=__capturedGame.scene.getScene('LevelSelectMenu').levelButtons[0].zone; return {x:z.x,y:z.y}; });
-    const canvasBox = await page.locator('canvas').first().boundingBox();
+    const canvasBox = await page.locator('#game-container canvas').boundingBox();
     await page.touchscreen.tap(canvasBox.x+scene.x*canvasBox.width/800,canvasBox.y+scene.y*canvasBox.height/600);
     await page.waitForFunction(() => __capturedGame.scene.isActive('BananaPartyGame'));
     await page.locator('#touch-controls').waitFor({state:'visible'});
@@ -43,7 +43,10 @@ async function checkControlsLayout(page, stage) {
         assert(bottomGap >= 64, label+' bottom clearance must be at least 64px, got '+bottomGap+'px');
         boxes.push(box);
     }
-    boxes.push(await page.locator('family-v2-shell #home').boundingBox());
+    const mission = await page.locator('#mission').boundingBox();
+    assert(mission.x >= 0 && mission.x + mission.width <= viewport.width, label+' mission inside viewport');
+    assert((await page.locator('#levels').boundingBox()).height >= 44);
+    boxes.push(mission, await page.locator('family-v2-shell').boundingBox());
     for (let i=0; i<boxes.length; i++) for (let j=i+1; j<boxes.length; j++) {
         const a=boxes[i], b=boxes[j];
         assert(a.x+a.width <= b.x || b.x+b.width <= a.x || a.y+a.height <= b.y || b.y+b.height <= a.y, label+' controls and home link must not overlap');
@@ -88,6 +91,8 @@ async function solve(page) {
             await solve(page);
             await startLevel(page);
             await checkTouchUI(page, '[data-control=left]');
+            assert.equal(await page.textContent('#stage'), 'Nivel 1');
+            assert.equal(await page.evaluate(() => __capturedGame.scene.getScene('LevelSelectMenu').levelButtons.length), 50);
             await page.waitForTimeout(700);
             await checkControlsLayout(page, 'entry');
             assert.equal(await page.evaluate(() => FamilyV2.read().points), 0, 'starting is not completion');
@@ -123,7 +128,7 @@ async function solve(page) {
             assert(await page.evaluate(held=>Math.abs(__capturedGame.scene.getScene('BananaPartyGame').player.sprite.body.velocity.x)<Math.abs(held)/2,heldVelocity),'touch release restores existing friction instead of holding movement');
             // A canvas is not focusable by default: explicitly return focus to the
             // production game surface rather than the shell's isolated keyboard scope.
-            await page.locator('canvas').first().evaluate(node => { node.tabIndex=0; node.focus(); });
+            await page.locator('#game-container canvas').evaluate(node => { node.tabIndex=0; node.focus(); });
             await page.keyboard.down('ArrowLeft');await page.waitForTimeout(120);await page.keyboard.up('ArrowLeft');
             assert(await page.evaluate(old=>__capturedGame.scene.getScene('BananaPartyGame').player.sprite.x<old,releasedX),'keyboard still moves');
             await page.setViewportSize({width:viewport.height,height:viewport.width});
@@ -133,10 +138,14 @@ async function solve(page) {
             await checkControlsLayout(page, 'rotated back');
             if (viewport.width === 1280) {
                 const route = await page.evaluate(async () => {
+                    let altitude = 0;
+                    const poses = new Set();
                     const scene=__capturedGame.scene.getScene('BananaPartyGame'), visited=[];
                     const jump=document.querySelector('[data-control=jump]');
                     for(let tick=0;tick<2000 && scene.currentLevel===1;tick++) {
                         const p=scene.player, body=p.sprite.body;
+                        poses.add(p.sprite.texture.key);
+                        altitude = Math.max(altitude, parseInt(document.getElementById('altitude').textContent, 10));
                         const above=scene.platforms.filter(platform=>platform.body.top<body.bottom-10).sort((a,b)=>b.body.top-a.body.top)[0];
                         const target=above?above.x:scene.goal.x;
                         scene.cursors.left.isDown=p.sprite.x>target+8;
@@ -150,9 +159,13 @@ async function solve(page) {
                         await new Promise(resolve=>setTimeout(resolve,20));
                     }
                     scene.cursors.left.isDown=scene.cursors.right.isDown=false;
-                    return {level:scene.currentLevel,visited,y:scene.player.sprite.y};
+                    return {level:scene.currentLevel,visited,altitude,poses:[...poses],fruit:scene.bananasCollected};
                 });
                 console.log('Banana native physics route', JSON.stringify(route));
+                assert(route.poses.includes('mono-jump') && route.poses.includes('mono-fall'));
+                assert(route.altitude >= 300, 'height is converted to metres only once');
+                assert(route.fruit > 0 && String(route.fruit) === await page.textContent('#fruit'));
+                assert.equal(await page.textContent('#stage'), 'Nivel 2');
                 assert.equal(route.level,2,'real platform contacts and jumps must complete the first mission');
                 assert.equal(await page.evaluate(() => FamilyV2.read().points),10,'real goal awards points once');
                 // Walk off naturally and fall to the safe floor, then use a real touch jump again.
@@ -179,6 +192,23 @@ async function solve(page) {
             await startLevel(page);
             await checkHome(page);
             await checkControlsLayout(page, 'offline reload');
+            await page.tap('#levels');
+            await page.waitForSelector('#mission', {state:'hidden'});
+            await page.mouse.move(viewport.width/2, viewport.height/2);
+            await page.mouse.wheel(0, 5000);
+            await page.waitForFunction(() => {
+                const menu = __capturedGame.scene.getScene('LevelSelectMenu');
+                return menu.levelButtons[49].zone.y - menu.cameras.main.scrollY < 560;
+            });
+            const last = await page.evaluate(() => {
+                const menu = __capturedGame.scene.getScene('LevelSelectMenu');
+                const zone = menu.levelButtons[49].zone;
+                return {x:zone.x,y:zone.y-menu.cameras.main.scrollY};
+            });
+            const area = await page.locator('#game-container canvas').boundingBox();
+            await page.touchscreen.tap(area.x+last.x*area.width/800, area.y+last.y*area.height/600);
+            await page.waitForSelector('#mission');
+            assert.equal(await page.textContent('#stage'), 'Nivel 50');
             assert.deepEqual(errors,[]);
             await context.close();
             console.log('PASS',viewport.width+'x'+viewport.height, 'entry/layout/rotation/touch/keyboard/10min/pause/resume/offline');

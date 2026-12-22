@@ -1433,6 +1433,525 @@ document.querySelectorAll('[data-control]').forEach(button => {
 window.addEventListener('blur', clearControls);
 document.addEventListener('visibilitychange', clearControls);
 
+// Paint a static 800 × 600 backdrop. Repaint only when the appearance changes.
+function paintJungle(ctx, dark) {
+    const color = (day, night) => dark ? night : day;
+    const tau = Math.PI * 2;
+    // Local seed keeps the landscape stable and never consumes gameplay randomness.
+    let seed = 8317;
+    function random() {
+        seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+        return seed / 4294967296;
+    }
+    function stops(g, colors) {
+        colors.forEach((c, i) => g.addColorStop(i / (colors.length - 1), c));
+        return g;
+    }
+    function vertical(y, bottom, ...colors) {
+        return stops(ctx.createLinearGradient(0, y, 0, bottom), colors);
+    }
+    function path(d, fill, stroke, width = 1) {
+        const p = new Path2D(d);
+        if (fill) {
+            ctx.fillStyle = fill;
+            ctx.fill(p);
+        }
+        if (stroke) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = width;
+            ctx.stroke(p);
+        }
+    }
+    function oval(x, y, w, h, fill) {
+        const p = new Path2D();
+        p.ellipse(x, y, w, h, 0, 0, tau);
+        ctx.fillStyle = fill;
+        ctx.fill(p);
+    }
+    function glow(x, y, r, tint) {
+        oval(x, y, r, r, stops(ctx.createRadialGradient(x, y, 0, x, y, r), [tint, tint.slice(0, 7) + '00']));
+    }
+    function place(x, y, angle, sx, sy = sx) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(angle);
+        ctx.scale(sx, sy);
+    }
+    function sparkle(x, y, r) {
+        place(x, y, 0, r);
+        path('M0 -1 Q.05 0 .8 0 Q.05 0 0 1 Q-.05 0 -.8 0 Q-.05 0 0 -1', '#fffce0');
+        ctx.restore();
+    }
+
+    ctx.save();
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.fillStyle = dark ? vertical(0, 440, '#101337', '#27376e', '#476ca0', '#96c3c6')
+        : vertical(0, 410, '#1dbacf', '#74e5de', '#dcf8cf', '#fff0af');
+    ctx.fillRect(0, 0, 800, 600);
+    glow(584, 108, 280, color('#fff9a9ee', '#a3cfff55'));
+    if (dark) {
+        for (let i = 0; i < 154; i++) {
+            const x = random() * 800, y = random() * 234;
+            if (i % 13 === 0) sparkle(x, y, 3 + random() * 4);
+            else oval(x, y, .4 + random(), .85, '#d5f8ffad');
+        }
+    }
+    glow(584, 108, 85, color('#fff8b9', '#c5e8ff99'));
+    oval(584, 108, 37, 37, vertical(71, 145, '#ffffeb', color('#ffe994', '#b7ddff')));
+    if (dark) {
+        for (const [x,y,r] of [[568,100,8],[590,129,5],[574,114,3],[604,91,4]]) {
+            oval(x, y, r, r, '#93bdeb45');
+        }
+    }
+    function cloud(x, y, scale) {
+        place(x, y, 0, scale);
+        path('M-131 3 Q-116 -4 -79 -5 Q-74 -21 -56 -17 Q-37 -61 -5 -32 Q6 -26 7 -15 Q28 -24 40 -7 Q85 -8 107 1 Q52 7 -131 3',
+            vertical(-40, 6, color('#fffde5e0', '#8299d048'), color('#ffffea55', '#8795cd0c')));
+        oval(39, 10, 49, 2, color('#fffdd999', '#adc4ff23'));
+        ctx.restore();
+    }
+    cloud(228, 136, 1.1);
+    cloud(671, 150, .93);
+    cloud(379, 197, .7);
+
+    // Limestone towers: warm mist between successive, increasingly saturated planes.
+    seed = 9421;
+    function peak(x, y, w, h, base, light, haze) {
+        place(x, y, 0, w / 100, h / 200);
+        path('M-103 200 Q-66 161 -59 106 L-46 91 Q-40 78 -34 38 L-26 30 L-20 11 Q-10 -5 5 1 Q24 2 31 36 L43 43 L57 117 Q74 175 108 200Z',
+            vertical(0, 200, base, haze));
+        path('M-7 2 Q24 -4 31 36 L43 43 L57 117 L72 161 L35 117 L23 65 L19 96 L9 28 L1 51Z',
+            vertical(0, 145, light, light + '00'));
+        // Small tree crowns sit on the rock ledges, fading into the valley fog.
+        for (const [u,v] of [[-20,12],[-31,40],[28,37],[-47,92],[51,109]]) {
+            for (let i = 0; i < 7; i++) {
+                const offset = i * 2.8 - 8;
+                oval(u+offset, v+Math.abs(offset)*.32, 3+random()*3, 2+random()*4, base+'88');
+            }
+        }
+        ctx.restore();
+    }
+    const mist = color('#d6f4cc', '#688eb0');
+    for (const [x,y,w] of [[310,172,108],[469,142,103],[399,215,76],[537,204,112]]) {
+        peak(x, y, w, 395-y, color('#84cebf','#405d93'), color('#bcf0cb','#7190be'), mist);
+    }
+    peak(234, 104, 135, 319, color('#52afab','#283e77'), color('#9ae3bc','#5478a5'), mist);
+    peak(646, 170, 156, 265, color('#42a8a3','#263d76'), color('#9adfbb','#4e76a4'), mist);
+    peak(332, 260, 150, 176, color('#66bb9b','#37628c'), color('#99deb0','#46749c'), mist);
+    peak(514, 239, 115, 182, color('#58b49d','#305780'), color('#afedb2','#5284a4'), mist);
+    ctx.fillStyle = vertical(263, 430, mist+'00', mist+'ee');
+    ctx.fillRect(0, 263, 800, 167);
+    if (!dark) {
+        path('M551 116 L595 119 L350 426 L192 426Z M621 134 L650 132 L526 385 L471 391Z',
+            vertical(120, 407, '#fffbd53d', '#fffbd500'));
+    }
+    const water = color('#a0ead1','#448ca4');
+    ctx.fillStyle = vertical(421, 590, mist, water, color('#24b4ac','#19547c'), color('#107c7f','#102d59'));
+    ctx.fillRect(0, 421, 800, 179);
+    for (let i = 0; i < 120; i++) {
+        const x = random()*800, y = 432 + random()*158;
+        oval(x, y, random()*33+3, .4+random(), color('#f4fff64a','#acf3ff27'));
+    }
+
+    function bushes(x, y, reach, slope, r, fill, rim) {
+        for (let i = 0; i <= reach; i += r * .65) {
+            const top = y + i*slope + random()*r*.65;
+            const radius = r*(.55+random()*.68);
+            oval(x+i, top, radius, radius*.86, fill);
+            oval(x+i+radius*.18, top-radius*.54, radius*.62, radius*.33, rim);
+        }
+    }
+    function falls(x, y, w, h) {
+        place(x, y, 0, w/40, h/170);
+        path('M-2 0 Q17 -4 38 0 C52 18 33 91 55 170 H-5 C13 98 9 13 -2 0',
+            vertical(0,170,color('#eefff1','#9adbff'),color('#73deda','#418dbc'),color('#e9fff1','#a8e4ff')));
+        for (let i = 0; i < 12; i++) {
+            const u = 1+i*3, length = 48+random()*118;
+            path(`M${u} 0 Q${u+10} 5 ${u+6} ${length}`, null, color('#ffffff97','#d4fcff8c'), i%4 ? 1 : 3);
+        }
+        ctx.restore();
+        oval(x+w/2,y+h+4,w*1.7,7,color('#dffff1','#7ed3e2'));
+        for (let i=0; i<24; i++) {
+            const u = x+w/2+(random()-.5)*w*2.6, v = y+h-random()*10;
+            oval(u,v,random()*11+3,random()*9+3,color('#f4ffef99','#c3faff80'));
+            oval(u,v-random()*20,1.4,1.6,'#dcffff9c');
+        }
+        glow(x+w/2, y+h-7, 72, color('#e8ffecb0','#96e6ff85'));
+    }
+    function bluff(x, y, scale, side) {
+        place(x, y, 0, scale*side, scale);
+        const rock = color('#297f7b','#223965');
+        path('M-40 0 L105 -65 L174 -14 L248 0 L259 43 L249 77 L269 89 L278 143 L325 181 L-40 181Z',
+            vertical(0,181,rock,color('#79c3a2','#40799a')));
+        path('M221 0 L246 4 L257 42 L248 76 L266 91 L277 143 L257 132 L246 99 L236 111 L233 51 L215 69Z M124 0 L158 0 L145 121 L129 89Z', color('#aff1ad45','#8aaff336'));
+        const canopy = color('#217b60','#153761');
+        bushes(-5,-77,177,.34,27,canopy,color('#58af61','#236174'));
+        bushes(140,-16,105,.12,14,canopy,color('#7ccf62','#329488'));
+        bushes(230,81,35,.12,10,canopy,color('#60af5c','#278079'));
+        falls(173,0,39,177);
+        falls(150,2,10,175);
+        bushes(-20,111,142,.42,26,color('#258461','#154460'),color('#60bb62','#297b80'));
+        bushes(235,156,84,.24,15,color('#459d7f','#2f6680'),color('#84c589','#448699'));
+        ctx.restore();
+    }
+    bluff(0,270,1,1);
+    bluff(800,328,.78,-1);
+    ctx.fillStyle = vertical(397,473, mist+'00', mist+'7a', mist+'00');
+    ctx.fillRect(0,397,800,76);
+    for (let i=0; i<32; i++) {
+        const y = 438 + random()*119;
+        oval(552-(y-438)*.49+random()*46, y, 3+random()*16, .9, color('#fffac882','#bdf3ff54'));
+    }
+    // Near banks curve away from the open water in the middle.
+    for (const side of [1,-1]) {
+        place(side===1 ? 0 : 800,0,0,side,1);
+        path('M0 364 Q133 408 168 463 Q229 478 315 481 C243 491 127 486 0 536Z',
+            vertical(389,510,color('#075951','#0b2646'),color('#18916c','#145170')));
+        bushes(-5,360,147,.58,32,color('#08634f','#0e3350'),color('#26975b','#106071'));
+        bushes(119,437,130,.29,16,color('#188061','#114460'),color('#52ad59','#218278'));
+        path('M0 493 Q206 473 300 482 Q187 486 0 517Z',color('#075952','#102d4d'));
+        ctx.restore();
+    }
+
+    // Split banana blades. Local x follows the midrib; the two faces catch different light.
+    const leaves = dark ? [
+        ['#0b1837','#114563','#177883','#54babb'],
+        ['#091935','#154458','#268e86','#89ddbe'],
+        ['#071432','#112e57','#345886','#6290c2']
+    ] : [
+        ['#043c40','#087462','#3aa744','#c3e846'],
+        ['#063e39','#258233','#7eca32','#e4fa72'],
+        ['#032e3b','#065655','#109079','#62dc94']
+    ];
+    function blade(x,y,angle,length,spread,tone) {
+        place(x,y,angle,length/160,spread);
+        const [deep,base,light,edge] = leaves[tone];
+        const outline = 'M0 0 Q9 -33 40 -41 L49 -25 L45 -42 Q76 -49 102 -34 L92 -25 L107 -32 Q146 -14 160 21 Q141 10 124 14 L112 6 L117 15 Q99 20 79 22 L66 3 L72 23 Q18 34 0 0Z';
+        const p = new Path2D(outline);
+        path(outline,vertical(-46,26,edge,light,base,deep),deep,1.7);
+        ctx.save();
+        ctx.clip(p);
+        path('M0 0 Q76 -37 160 21 L135 48 H0Z',vertical(-13,27,base,deep));
+        for(let i=15;i<140;i+=10) {
+            const v = i*(.00371*i-.4625);
+            path(`M${i} ${v} q-1 -13 18 -40 M${i} ${v} q4 14 29 36`,null,edge+'40',1.5);
+        }
+        path('M-7 4 Q74 -40 156 19 Q74 -33 -7 9Z',edge);
+        path('M2 -9 Q34 -57 92 -36 Q38 -43 2 -9',edge+'9c');
+        ctx.restore();
+        ctx.restore();
+    }
+    function vine(x,depth,bend) {
+        const d=`M${x} -14 C${x+bend} 75 ${x-bend} ${depth-62} ${x} ${depth} q15 31 28 7 q8 -17 -6 -16 q-9 1 -5 9`;
+        path(d,null,color('#28442a','#081b3a'),7);
+        path(d,null,color('#839e32','#226379'),3);
+        for(let i=1;i<=5;i++) {
+            const t=i/6, a=1-t;
+            const u=x+3*t*a*(1-2*t)*bend;
+            const v=-14*a*a*a+225*a*a*t+3*a*t*t*(depth-62)+depth*t*t*t;
+            place(u,v,i%2 ? .83 : 2.36, .68+random()*.52);
+            path('M0 0 Q0 -21 33 1 Q8 15 0 0Z',vertical(-10,8,leaves[1][3],leaves[0][1]),leaves[0][0],1.4);
+            path('M0 0 Q9 -4 24 0',null,leaves[1][3],1.3);
+            ctx.restore();
+        }
+    }
+    function hibiscus(x,y,scale,angle,warm) {
+        place(x,y,angle,scale);
+        for(let i=0;i<5;i++) {
+            ctx.rotate(tau/5);
+            const petal = warm ? vertical(-35,0,'#fff694','#ffab25','#df392b')
+                : vertical(-35,0,color('#ffb783','#ffa0bb'),'#ff405e','#a10f53');
+            path('M0 2 C-9 -3 -27 -23 -15 -31 Q-9 -38 -2 -34 Q8 -40 14 -30 Q24 -17 0 2',petal,'#97174c70',1);
+            path('M-1 -4 Q-11 -16 -9 -28 M1 -4 L5 -24',null,'#ffedd95e',1.6);
+            path('M-14 -29 Q-11 -34 -5 -32',null,'#fff7cebd',2);
+        }
+        oval(0,0,7,7,'#93133e');
+        path('M0 0 Q17 -4 22 -19',null,'#ffca45',3);
+        for (const [u,v] of [[21,-14],[17,-18],[24,-21],[27,-15],[23,-10]]) oval(u,v,2.6,2.6,'#fff398');
+        ctx.restore();
+    }
+
+    // Frame the vista without placing high-contrast silhouettes in the jump lane.
+    for (const side of [1,-1]) {
+        place(side===1 ? 0 : 800,0,0,side,1);
+        path('M-23 -20 H224 Q139 33 93 89 C23 178 43 293 87 379 L52 359 L109 518 L0 587Z',
+            vertical(0,540,color('#143e36','#09152e'),leaves[2][0]));
+        path('M33 350 Q-15 147 109 51 Q3 177 33 350',leaves[2][1]);
+        path('M-18 43 Q69 258 178 -23 M43 -10 Q132 135 272 -19',null,leaves[0][0],5);
+        vine(82,side===1 ? 317 : 262,47);
+        vine(side===1 ? 143 : 158,side===1 ? 168 : 204,-56);
+        blade(3,119,-.73,179,.93,2);
+        blade(24,42,.23,111,.85,0);
+        blade(47,-21,.52,167,.89,1);
+        blade(114,-28,.23,side===1 ? 185 : 122,.93,0);
+        blade(-12,18,1.14,155,1.04,0);
+        blade(-14,237,.74,133,.76,2);
+        blade(-11,393,-1.16,130,1.1,0);
+        blade(-8,473,-.87,188,1,1);
+        blade(7,504,-.38,175,1.12,0);
+        blade(42,562,-1.11,162,.97,2);
+        path('M-5 441 Q98 540 279 562 Q327 587 417 591 V610 H-5Z',leaves[2][0]);
+        blade(122,589,-.32,183,.82,0);
+        blade(36,618,-.74,197,1.08,1);
+        blade(-10,516,.14,146,1.1,2);
+        blade(167,616,-.17,184,.69,2);
+        blade(15,610,-.26,165,.91,0);
+        blade(305,616,-.21,120,.54,0);
+        if (side===1) {
+            hibiscus(48,465,1.04,-.5,false);
+            hibiscus(91,490,.63,.23,true);
+            hibiscus(93,56,.56,.12,true);
+        } else {
+            hibiscus(121,534,1.15,.31,false);
+            hibiscus(70,557,.68,-.42,true);
+            hibiscus(54,356,.76,-.24,true);
+        }
+        for(let i=0;i<23;i++) {
+            const x=12+random()*186, y=265+random()*326;
+            if (dark) glow(x,y,10,'#abff9f77');
+            oval(x,y,1.6,1.6,color('#fffcabbe','#eaff9b'));
+        }
+        ctx.restore();
+    }
+    ctx.restore();
+}
+
+// Original 80 × 100 texture. The caller owns the canvas and any horizontal flip.
+function paintMonkey(ctx, pose) {
+    const run = pose === 'run1' || pose === 'run2';
+    const jump = pose === 'jump', fall = pose === 'fall', land = pose === 'land';
+    const front = pose === 'idle' || pose === 'blink';
+    const drop = land ? 11 : run ? 3 : 0;
+    const outline = '#422032', dark = '#291933';
+    const gradient = (top, bottom, light, shade) => {
+        const g = ctx.createLinearGradient(0, top, 0, bottom);
+        g.addColorStop(0, light);
+        g.addColorStop(1, shade);
+        return g;
+    };
+    function paint(path, fill, stroke, width = 1.8) {
+        if (fill) {
+            ctx.fillStyle = fill;
+            ctx.fill(path);
+        }
+        if (stroke) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = width;
+            ctx.stroke(path);
+        }
+    }
+    function oval(x, y, rx, ry, fill, stroke, angle = 0) {
+        const path = new Path2D();
+        path.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
+        paint(path, fill, stroke);
+    }
+    function curve(d, fill, stroke, width) {
+        paint(new Path2D(d), fill, stroke, width);
+    }
+    ctx.save();
+    ctx.lineCap = ctx.lineJoin = 'round';
+    const coat = gradient(49, 91, '#c3632e', '#753429');
+    const paw = gradient(77, 99, '#ffd591', '#e68a54');
+    const silk = gradient(49 + drop, 71 + drop, '#45fff1', '#009497');
+    const tail = jump ? 'M35 77 C9 96 0 68 14 66 C24 64 22 76 15 74'
+        : fall ? 'M34 79 C3 81 1 52 15 55 C26 59 16 69 13 63'
+        : `M36 ${78 + drop} C8 99 -2 61 13 61 C25 61 20 74 13 70`;
+    curve(tail, null, outline, 8.5);
+    curve(tail, null, coat, 5);
+    curve(tail, null, '#e49148', 1.2);
+
+    // Endpoints are independent of the torso squash so the supporting toes stay planted.
+    const feet = {
+        run1: [[16, 86], [60, 94]], run2: [[48, 94], [27, 83]],
+        jump: [[27, 94], [58, 80]], fall: [[25, 88], [54, 94]],
+        land: [[24, 94], [57, 94]]
+    }[pose] || [[28, 94], [52, 94]];
+    const hands = {
+        run1: [[15, 57], [66, 72]], run2: [[55, 72], [26, 59]],
+        jump: [[15, 68], [72, 10]], fall: [[8, 42], [72, 49]],
+        land: [[15, 90], [67, 90]]
+    }[pose] || [[19, 79], [61, 79]];
+    function limb(side, foot) {
+        const [x, y] = (foot ? feet : hands)[side];
+        const start = foot ? 33 + side * 14 : 27 + side * 26;
+        const joint = foot ? 77 + drop * 0.55 : 62 + drop;
+        const bend = foot ? 5 : side ? 4 : -4;
+        const line = `M${start} ${joint} Q${(start+x)/2+bend} ${(joint+y)/2+3} ${x} ${foot ? y - 2 : y}`;
+        curve(line, null, outline, foot ? 13 : 11);
+        curve(line, null, side ? '#833b27' : coat, foot ? 9.5 : 7.5);
+        oval(x, y, foot ? 9 : 5.7, foot ? 4.9 : 6, paw, outline);
+        const toe = x + (front && !side ? -4 : 4);
+        if (foot) {
+            oval(toe, y - 1.4, 3.3, 1.6, '#ffe2a4');
+            curve(`M${toe} ${y+1}v2`, null, '#ad5537', 1.2);
+        } else {
+            oval(x + (side ? -4 : 4), y - 2, 2.5, 3, '#ffcf89');
+        }
+    }
+    limb(1, true);
+    limb(0, true);
+    if (pose !== 'run2') limb(1, false);
+    const chest = 69 + drop * 0.72;
+    oval(40, chest, 17 + Number(land)*3, land ? 14 : 19, coat, outline);
+    oval(front ? 40 : 44, chest + 2, 11, land ? 9 : 13, paw);
+    if (pose === 'run2') limb(1, false);
+    limb(0, false);
+
+    ctx.translate(front ? 0 : 2, drop);
+    const ribbon = fall ? 'M27 57 Q10 52 5 40 L5 53 L1 56 Q11 65 28 62Z'
+        : run || jump ? 'M28 56 Q15 60 2 51 L6 59 L1 63 Q16 68 29 61Z'
+        : 'M28 55 Q18 57 17 70 L23 66 L26 72 Q31 66 32 58Z';
+    curve(ribbon, silk, '#124052');
+    curve('M23 51 Q40 57 56 51 L56 59 Q52 63 41 68 Q30 65 23 60Z', silk, '#124052');
+    curve('M30 59 Q39 63 51 59', null, '#9effe8', 1.5);
+    oval(25, 58, 5, 4.5, silk, '#124052');
+
+    ctx.translate(40, jump ? 33 : 32);
+    ctx.rotate(jump ? -0.13 : fall ? 0.09 : run ? 0.055 : 0);
+    if (land) ctx.scale(1.01, 0.91);
+    const fur = gradient(-26, 25, '#df8541', '#793325');
+    const face = gradient(-14, 24, '#ffeab9', '#f6aa68');
+    for (const side of [-1, 1]) {
+        oval(side * 26, 2, 10, 11, fur, outline);
+        oval(side * 26, 2, 6.7, 7.3, '#f59369', '#8f432c');
+        oval(side * 26, 4, 3.8, 4, '#c15b45');
+    }
+    curve('M-26 3 C-29 -11 -19 -22 -9 -23 Q-14 -27 -17 -26 Q-9 -31 -2 -26 Q1 -31 10 -30 L6 -25 Q13 -27 18 -22 L12 -21 C26 -16 29 -3 26 7 L29 11 L25 11 Q19 26 0 26 Q-19 26 -25 11 L-29 10Z', fur, outline);
+    curve('M-19 -13 Q-14 -20 -5 -20 M-2 -23 L3 -26', null, '#ffc270', 2.2);
+    ctx.translate(front ? 0 : 4, 0);
+    curve('M0 -9 C-13 -23 -27 -4 -19 9 C-25 15 -13 24 0 24 C14 24 24 16 19 9 C26 -6 11 -22 0 -9Z', face);
+    for (const side of [-1, 1]) {
+        const x = side * 9;
+        oval(side * 15, 10, 4, 2.4, '#ed8362');
+        curve(`M${x-4} -9 q4 ${fall ? -5 : -3} 8 ${-side}`, null, outline, 2);
+        if (pose === 'blink' || land) {
+            curve(`M${x-5} 4 q5 ${land ? -6 : 6} 10 0`, null, dark, 2.6);
+        } else {
+            oval(x, 2, 6.5, 8, '#fffdf3');
+            const gaze = x + (front ? 0 : 1.6);
+            const y = jump ? 0 : fall ? 4 : 2;
+            oval(gaze, y, 4.8, 6.3, dark);
+            oval(gaze, y + 3.6, 3, 1.7, '#965036');
+            oval(gaze - 1.5, y - 2.4, 1.8, 2, '#fff');
+            oval(gaze + 2, y + 1, 0.85, 0.9, '#fff');
+        }
+    }
+    oval(0, 13.5, 12, 8.7, '#ffda99');
+    curve('M-4 9 C-4 6 4 6 4 9 Q0 14 -4 9', outline);
+    if (fall) {
+        oval(0, 16.5, 3.3, 3.9, dark);
+    } else {
+        curve('M-8 13 Q0 16 8 12 C6 22 -5 23 -8 13Z', dark, dark, 1);
+        curve('M-4 18 Q0 14 5 17 Q1 22 -4 18', '#ff7073');
+        curve('M-5 14 Q0 15 5 13.6 Q1 18 -5 14', '#fffaf0');
+    }
+    ctx.restore();
+}
+
+
+
+
+// Cache the illustrations at game resolution, never at the height of a level.
+function paintTexture(scene, key, width, height, draw) {
+    const texture = scene.textures.exists(key)
+        ? scene.textures.get(key) : scene.textures.createCanvas(key, width, height);
+    const ctx = texture.getContext();
+    ctx.save();
+    ctx.clearRect(0, 0, width, height);
+    draw(ctx);
+    ctx.restore();
+    texture.refresh();
+}
+
+function addJungle(scene) {
+    const dark = () => FamilyV2.theme() === 'dark';
+    const key = () => dark() ? 'jungle-night' : 'jungle-day';
+    function prepare() {
+        if (!scene.textures.exists(key())) paintTexture(scene, key(), 800, 600, ctx => paintJungle(ctx, dark()));
+        const backdrop = document.getElementById('backdrop');
+        if (backdrop.dataset.theme === key()) return;
+        const ctx = backdrop.getContext('2d');
+        ctx.filter = 'blur(3px)';
+        ctx.drawImage(scene.textures.get(key()).getSourceImage(), -8, -6, 216, 162);
+        backdrop.dataset.theme = key();
+    }
+    prepare();
+    const jungle = scene.add.image(0, 0, key()).setOrigin(0).setScrollFactor(0).setDepth(-10);
+    function refresh() {
+        if (jungle.texture.key === key()) return;
+        prepare();
+        jungle.setTexture(key());
+    }
+    window.addEventListener('familyv2:appearance', refresh);
+    scene.events.once('shutdown', () => window.removeEventListener('familyv2:appearance', refresh));
+    if (!scene.textures.exists('mono-idle')) {
+        for (const pose of ['idle','blink','run1','run2','jump','fall','land']) {
+            paintTexture(scene, 'mono-' + pose, PLAYER.WIDTH, PLAYER.HEIGHT, ctx => paintMonkey(ctx, pose));
+        }
+        paintTexture(scene, ASSETS.TEXTURE_BANANA, 40, 60, paintBanana);
+        paintTexture(scene, 'goal', LEVELS.GOAL_SIZE, LEVELS.GOAL_SIZE, paintGoal);
+    }
+}
+
+function shape(ctx, path, color, outline, width = 2) {
+    const contour = new Path2D(path);
+    ctx.fillStyle = color;
+    ctx.fill(contour);
+    if (outline) {
+        ctx.lineWidth = width;
+        ctx.strokeStyle = outline;
+        ctx.stroke(contour);
+    }
+}
+
+function gradient(ctx, height, ...colors) {
+    const g = ctx.createLinearGradient(0, 0, 0, height);
+    colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+    return g;
+}
+
+function paintBanana(ctx) {
+    ctx.lineJoin = 'round';
+    shape(ctx, 'M27 10 L24 4 L29 2 L32 10 C46 30 31 55 5 56 L2 51 Q27 40 27 10Z',
+        gradient(ctx, 57, '#fffbc2','#ffdf20','#ff9709'), '#80401c', 2.5);
+    shape(ctx, 'M29 12 Q34 39 6 51 Q27 33 29 12Z', '#fff9ae');
+    shape(ctx, 'M31 8 Q22 10 22 3 L30 1Z M2 50 L7 54 L4 58 L0 54Z', '#663423');
+    shape(ctx, 'M11 8 Q12 17 19 18 Q12 19 11 27 Q10 19 3 18 Q10 17 11 8Z', '#fffed1', '#f7ad21', 1);
+}
+
+function paintGoal(ctx) {
+    ctx.lineJoin = 'round';
+    shape(ctx, 'M30 78 L10 140 L40 130 L53 147 L75 91 L97 147 L110 130 L140 140 L120 78Z', '#ef5635', '#762832', 5);
+    for (const [radius, color] of [[60,'#713822'],[56,'#ffa71b'],[51,'#fff8a0'],[46,'#c8741a'],[42,'#076359']]) {
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(75, 63, radius, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.translate(52, 28); ctx.scale(1.15, 1.15); paintBanana(ctx);
+}
+
+function paintLedge(ctx, width, colors) {
+    const hex = n => '#' + n.toString(16).padStart(6, '0');
+    const ground = width === 800;
+    ctx.lineJoin = 'round';
+    const edge = ground ? `L${width} 50 H0` : `Q${width-3} 47 ${width-23} 48 H23 Q3 47 1 20`;
+    shape(ctx, `M1 8 H${width-1} V20 ${edge}Z`,gradient(ctx, 50,'#3a2326',hex(colors.dirt),'#492029'),'#392125');
+    for (let x=14; x<width-16; x+=32) {
+        const y = 24 + (x * 7 % 9);
+        shape(ctx, `M${x} ${y} l10 -6 13 5 -6 9 -12 1Z`, '#ffca7d55');
+        shape(ctx, `M${x} ${y} l10 -6 13 5 -13 -1Z`, '#ffd29e77');
+    }
+    let moss = `M1 7 Q2 1 9 1 H${width-9} Q${width-1} 1 ${width-1} 8 V15`;
+    for (let x=width-1; x>20; x-=20) moss+=`q-10 ${8 + x%13} -20 0`;
+    shape(ctx, moss+' L1 15Z',gradient(ctx, 23,'#d5fb6d',hex(colors.grass),'#246044'),'#184f38');
+    ctx.fillStyle='#efff9e';ctx.fillRect(6,2,width-12,3);
+    for (let x=10; x<width-8; x+=17) {
+        shape(ctx, `M${x} 7 l6 6 4 -6 -5 2Z`, '#245c3c66');
+        if (x%5===0) {
+            ctx.fillStyle='#ffb43e';ctx.beginPath();ctx.arc(x, 14, 3, 0, 2*Math.PI);ctx.fill();
+        }
+    }
+}
+
 /**
  * Player.js - Control del personaje mono
  */
@@ -1443,46 +1962,7 @@ class Player {
     constructor(scene, x, y) {
         this.scene = scene;
         
-        if (!scene.textures.exists(PLAYER.TEXTURE_MONO_CUADRADO)) {
-            const graphics = scene.add.graphics();
-            graphics.fillStyle(PLAYER.COLOR, 1);
-            graphics.lineStyle(PLAYER.BORDER_WIDTH, PLAYER.BORDER_COLOR, 1);
-            
-            // Original monkey artwork, kept inside the unchanged 80 × 100 physics envelope.
-            graphics.fillStyle(0x593522, 1);
-            graphics.fillEllipse(40, 69, 57, 56);
-            graphics.fillCircle(12, 31, 12);
-            graphics.fillCircle(68, 31, 12);
-            graphics.fillStyle(0xc88752, 1);
-            graphics.fillCircle(12, 31, 7);
-            graphics.fillCircle(68, 31, 7);
-            graphics.fillStyle(0x865233, 1);
-            graphics.fillEllipse(40, 32, 60, 57);
-            graphics.fillStyle(0xf1c595, 1);
-            graphics.fillEllipse(40, 75, 31, 34);
-            graphics.fillEllipse(28, 33, 25, 31);
-            graphics.fillEllipse(52, 33, 25, 31);
-            graphics.fillEllipse(40, 48, 35, 21);
-            graphics.fillStyle(0x251e20, 1);
-            graphics.fillCircle(29, 30, 4);
-            graphics.fillCircle(51, 30, 4);
-            graphics.fillEllipse(40, 43, 9, 6);
-            graphics.lineStyle(2, 0x593522, 1);
-            graphics.beginPath(); graphics.moveTo(30, 49);
-            graphics.lineTo(40, 53); graphics.lineTo(50, 49); graphics.strokePath();
-            graphics.fillStyle(0xffffff, 1);
-            graphics.fillCircle(30, 29, 1.5); graphics.fillCircle(52, 29, 1.5);
-            graphics.fillStyle(0x593522, 1);
-            graphics.fillRoundedRect(4, 59, 14, 32, 7);
-            graphics.fillRoundedRect(62, 59, 14, 32, 7);
-            graphics.fillEllipse(25, 94, 25, 12);
-            graphics.fillEllipse(55, 94, 25, 12);
-
-            graphics.generateTexture(PLAYER.TEXTURE_MONO_CUADRADO, PLAYER.WIDTH, PLAYER.HEIGHT);
-            graphics.destroy();
-        }
-        
-        this.sprite = scene.physics.add.sprite(x, y, PLAYER.TEXTURE_MONO_CUADRADO);
+        this.sprite = scene.physics.add.sprite(x, y, 'mono-idle');
         this.setupSpriteProperties();
     }
     
@@ -1495,7 +1975,7 @@ class Player {
         this.currentAnimation = 'idle';
         this.wasGroundedLastFrame = false; // Para estabilizar la detección
         this.groundedFrames = 0; // Contador de frames consecutivos en el suelo
-        this.setupAnimations();
+        this.landingUntil = 0;
         this.sprite.setBounce(PLAYER.BOUNCE);
         this.sprite.body.setSize(PLAYER.BODY_WIDTH, PLAYER.BODY_HEIGHT);
         this.sprite.body.setOffset(PLAYER.BODY_OFFSET_X, PLAYER.BODY_OFFSET_Y);
@@ -1507,15 +1987,6 @@ class Player {
         this.sprite.setAlpha(PLAYER.ALPHA);
         this.sprite.setVisible(true);
         this.sprite.setOrigin(PLAYER.ORIGIN_X, PLAYER.ORIGIN_Y);
-    }
-
-    setupAnimations() {
-        this.animations = {
-            idle: PLAYER.TEXTURE_MONO_CUADRADO,
-            caminar: PLAYER.TEXTURE_MONO_CUADRADO,
-            salto: PLAYER.TEXTURE_MONO_CUADRADO,
-            aterrizaje: PLAYER.TEXTURE_MONO_CUADRADO
-        };
     }
 
     update(cursors) {
@@ -1557,120 +2028,74 @@ class Player {
         
         if (cursors.left.isDown || touchInput.left) {
             this.sprite.setVelocityX(-this.speed);
-            this.setAnimation('caminar');
             this.sprite.setFlipX(true);
         } else if (cursors.right.isDown || touchInput.right) {
             this.sprite.setVelocityX(this.speed);
-            this.setAnimation('caminar');
             this.sprite.setFlipX(false);
         } else {
             this.sprite.setVelocityX(this.sprite.body.velocity.x * PLAYER.FRICTION);
-            if (this.isGrounded) {
-                this.setAnimation('idle');
-            }
         }
         
         const jumpRequested = Phaser.Input.Keyboard.JustDown(cursors.up) || touchInput.jump;
         touchInput.jump = false;
         if (jumpRequested && this.isGrounded) {
             this.sprite.setVelocityY(this.jumpPower);
-            this.setAnimation('salto');
             this.isGrounded = false;
         }
         
-        if (!this.isGrounded) {
-            this.setAnimation('salto');
-        } else if (Math.abs(this.sprite.body.velocity.x) < PLAYER.IDLE_VELOCITY_THRESHOLD) {
-            this.setAnimation('idle');
+        const now = this.scene.time.now;
+        if (this.isGrounded && this.currentAnimation === 'fall') this.landingUntil = now + 95;
+        const moving = Math.abs(this.sprite.body.velocity.x) >= PLAYER.IDLE_VELOCITY_THRESHOLD;
+        let pose = 'idle';
+        if (!this.isGrounded) pose = this.sprite.body.velocity.y < 0 ? 'jump' : 'fall';
+        else if (FamilyV2.motionAllowed()) {
+            if (now < this.landingUntil) pose = 'land';
+            else if (moving) pose = Math.floor(now / 115) % 2 ? 'run1' : 'run2';
+            else if (now % 3250 < 110) pose = 'blink';
         }
-        
+        if (pose !== this.currentAnimation) {
+            this.currentAnimation = pose;
+            this.sprite.setTexture('mono-' + pose);
+        }
+
         // Redondear posición solo cuando está en el suelo para evitar saltos visuales durante el movimiento
         if (this.isGrounded) {
             this.sprite.x = Math.round(this.sprite.x);
             this.sprite.y = Math.round(this.sprite.y);
         }
     }
-
-    setAnimation(animationName) {
-        if (this.currentAnimation !== animationName) {
-            this.currentAnimation = animationName;
-            const textureKey = this.animations[animationName] || PLAYER.TEXTURE_MONO_CUADRADO;
-            if (this.scene.textures.exists(textureKey)) {
-                this.sprite.setTexture(textureKey);
-            }
-        }
-    }
 }
 
-/**
- * UI.js - Interfaz de usuario (contador de bananas, altura)
- */
 
-
+// Keep the school lettering at CSS resolution, outside the scrolling playfield.
 class UIManager {
     constructor(scene) {
-        this.scene = scene;
-        this.setupUI();
+        const hud = document.getElementById('mission');
+        const levels = document.getElementById('levels');
+        const open = () => scene.scene.start('LevelSelectMenu');
+        levels.addEventListener('click', open);
+        hud.hidden = false;
+        this.height = document.getElementById('altitude');
+        this.count = document.getElementById('fruit');
+        this.level = document.getElementById('stage');
+        this.updateHeight(0);
+        this.updateBananaCount(scene.bananasCollected);
+        scene.events.once('shutdown', () => {
+            hud.hidden = true;
+            levels.removeEventListener('click', open);
+        });
     }
 
-    setupUI() {
-        const { width } = this.scene.cameras.main;
-        
-        // Contador de bananas - grande y visible
-        this.bananaText = this.scene.add.text(width - UI.BANANA_TEXT_X, UI.BANANA_TEXT_Y, '🍌 0', {
-            fontSize: UI.BANANA_TEXT_FONT_SIZE,
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: UI.BANANA_TEXT_COLOR,
-            stroke: UI.BANANA_TEXT_STROKE,
-            strokeThickness: UI.BANANA_TEXT_STROKE_THICKNESS,
-            align: 'right'
-        });
-        this.bananaText.setOrigin(UI.BANANA_TEXT_ORIGIN_X, UI.BANANA_TEXT_ORIGIN_Y);
-        this.bananaText.setScrollFactor(UI.SCROLL_FACTOR);
-        this.bananaText.setDepth(100); // Depth alto para preservar entre niveles
-        
-        // Indicador de altura/progreso
-        this.heightText = this.scene.add.text(UI.HEIGHT_TEXT_X, UI.HEIGHT_TEXT_Y, 'Altura: 0m', {
-            fontSize: UI.HEIGHT_TEXT_FONT_SIZE,
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: UI.HEIGHT_TEXT_COLOR,
-            stroke: UI.HEIGHT_TEXT_STROKE,
-            strokeThickness: UI.HEIGHT_TEXT_STROKE_THICKNESS
-        });
-        this.heightText.setScrollFactor(UI.SCROLL_FACTOR);
-        this.heightText.setDepth(100); // Depth alto para preservar entre niveles
-        
-        // Indicador de nivel
-        this.levelText = this.scene.add.text(UI.HEIGHT_TEXT_X, UI.HEIGHT_TEXT_Y + 50, 'Nivel: 1', {
-            fontSize: UI.HEIGHT_TEXT_FONT_SIZE,
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: UI.HEIGHT_TEXT_COLOR,
-            stroke: UI.HEIGHT_TEXT_STROKE,
-            strokeThickness: UI.HEIGHT_TEXT_STROKE_THICKNESS
-        });
-        this.levelText.setScrollFactor(UI.SCROLL_FACTOR);
-        this.levelText.setDepth(100); // Depth alto para preservar entre niveles
+    updateBananaCount(count) { this.count.textContent = count; }
+
+    updateHeight(pixels) {
+        const text = `${Math.floor(pixels / WORLD.METERS_DIVISOR)} m`;
+        if (this.height.textContent !== text) this.height.textContent = text;
     }
 
-    updateBananaCount(count) {
-        this.bananaText.setText(`🍌 ${count}`);
-        // Sin efectos visuales
-    }
-
-    updateHeight(height) {
-        // height ya viene en píxeles desde el suelo
-        const meters = Math.floor(height / WORLD.METERS_DIVISOR);
-        this.heightText.setText(`Altura: ${meters}m`);
-    }
-    
-    updateLevel(level) {
-        this.levelText.setText(`Nivel: ${level}`);
-    }
+    updateLevel(level) { this.level.textContent = `Nivel ${level}`; }
 }
 
-/**
- * menu.js - Escena de menú principal con selector de niveles
- */
 
 
 
@@ -1681,168 +2106,53 @@ class LevelSelectMenu extends Phaser.Scene {
 
     create() {
         showControls(false);
+        addJungle(this);
         const { width, height } = this.cameras.main;
-        
-        // Fondo con color del nivel 1
-        const bgColor = LEVELS.LEVEL_COLORS[0].sky;
-        this.cameras.main.setBackgroundColor(bgColor);
-        
-        // Configurar cámara para permitir scroll
-        const levelCount = LEVELS.PRESETS.length;
-        const buttonHeight = 80;
-        const buttonSpacingY = 120;
-        const buttonWidth = 200;
-        const buttonSpacingX = 220;
-        
-        // Calcular número de columnas según el ancho de pantalla
-        // Dejar margen de 40px a cada lado, calcular cuántos botones caben
-        const availableWidth = width - 80; // Margen de 40px a cada lado
-        const cols = Math.max(1, Math.floor(availableWidth / buttonSpacingX));
-        const rows = Math.ceil(levelCount / cols);
-        
-        // Calcular altura total del contenido
-        const totalContentHeight = height * 0.4 + (rows - 1) * buttonSpacingY + buttonHeight + height * 0.1;
-        const worldHeight = Math.max(height, totalContentHeight);
-        
-        // Configurar límites del mundo y cámara para scroll
-        this.cameras.main.setBounds(0, 0, width, worldHeight);
-        this.cameras.main.setScroll(0, 0);
-        
-        // Título del juego (con scroll)
-        const title = this.add.text(width / 2, height * 0.15, '🍌 Banana Party 🍌', {
-            fontSize: Math.min(52, width / 12) + 'px',
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: '#FFD700',
-            stroke: '#000000',
-            strokeThickness: 6,
-            align: 'center'
-        });
-        title.setOrigin(0.5);
-        
-        // Calcular posición inicial para centrar el grid
-        const gridWidth = (cols - 1) * buttonSpacingX + buttonWidth;
-        const startX = (width - gridWidth) / 2 + buttonWidth / 2;
-        const startY = height * 0.4;
-        
-        this.levelButtons = [];
-        
-        for (let i = 0; i < levelCount; i++) {
-            // Calcular posición en el grid
-            const col = i % cols;
-            const row = Math.floor(i / cols);
-            const x = startX + (col * buttonSpacingX);
-            const y = startY + (row * buttonSpacingY);
-            
-            const levelNumber = i + 1;
-            const levelColors = LEVELS.LEVEL_COLORS[i % LEVELS.LEVEL_COLORS.length];
-            
-            // Crear fondo del botón con color del nivel
-            const buttonBg = this.add.graphics();
-            buttonBg.fillStyle(levelColors.grass, 1);
-            buttonBg.fillRoundedRect(
-                x - buttonWidth / 2,
-                y - buttonHeight / 2,
-                buttonWidth,
-                buttonHeight,
-                15
-            );
-            buttonBg.lineStyle(4, 0x000000, 1);
-            buttonBg.strokeRoundedRect(
-                x - buttonWidth / 2,
-                y - buttonHeight / 2,
-                buttonWidth,
-                buttonHeight,
-                15
-            );
-            
-            // Texto del botón
-            const buttonText = this.add.text(x, y, `Nivel ${levelNumber}`, {
-                fontSize: '28px',
-                fontFamily: window.FamilyV2.fontFamily,
-                fill: '#FFFFFF',
-                stroke: '#000000',
-                strokeThickness: 3,
-                align: 'center'
-            });
-            buttonText.setOrigin(0.5);
-            
-            // Crear zona interactiva
-            const buttonZone = this.add.zone(x, y, buttonWidth, buttonHeight);
-            buttonZone.setInteractive({ useHandCursor: true });
-            
-            // Efectos hover
-            buttonZone.on('pointerover', () => {
-                buttonBg.clear();
-                buttonBg.fillStyle(levelColors.dirt, 1);
-                buttonBg.fillRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonBg.lineStyle(4, 0xFFFFFF, 1);
-                buttonBg.strokeRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonText.setScale(1.1);
-            });
-            
-            buttonZone.on('pointerout', () => {
-                buttonBg.clear();
-                buttonBg.fillStyle(levelColors.grass, 1);
-                buttonBg.fillRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonBg.lineStyle(4, 0x000000, 1);
-                buttonBg.strokeRoundedRect(
-                    x - buttonWidth / 2,
-                    y - buttonHeight / 2,
-                    buttonWidth,
-                    buttonHeight,
-                    15
-                );
-                buttonText.setScale(1.0);
-            });
-            
-            // Click para iniciar nivel
-            buttonZone.on('pointerup', pointer => {
-                if (pointer.getDistance() > 12) return;
+        const cols = 3, rowHeight = 110, firstY = 202;
+        const rows = Math.ceil(LEVELS.PRESETS.length / cols);
+        const worldHeight = firstY + (rows - 1) * rowHeight + 90;
+        this.cameras.main.setBounds(0, 0, width, worldHeight).setScroll(0, 0);
+        const fontFamily = FamilyV2.fontFamily;
+        this.add.image(133, 86, 'mono-idle').setScale(1.15);
+        this.add.image(670, 82, ASSETS.TEXTURE_BANANA).setScale(1.6);
+        this.add.text(400, 82, 'Banana Party', {
+            fontFamily, fontSize:'53px', fill:'#ffec78', stroke:'#153e37', strokeThickness:9,
+            shadow:{offsetY:5,color:'#0c302e',fill:true,stroke:true}
+        }).setOrigin(0.5);
+
+        this.levelButtons = LEVELS.PRESETS.map((level, i) => {
+            const x = width / 2 + (i % cols - 1) * 220;
+            const y = firstY + Math.floor(i / cols) * rowHeight;
+            const bg = this.add.graphics();
+            const paint = active => {
+                bg.clear();
+                bg.fillStyle(0x072e31, 0.85).fillRoundedRect(x-99, y-38, 198, 86, 23);
+                bg.fillStyle(active ? 0xffdf73 : 0xfff4cf).fillRoundedRect(x-99, y-43, 198, 84, 23);
+                bg.fillStyle(active ? 0x176353 : 0x0e4644).fillRoundedRect(x-95, y-39, 190, 76, 19);
+                bg.fillStyle(LEVELS.LEVEL_COLORS[i % LEVELS.LEVEL_COLORS.length].grass).fillCircle(x-74,y,8);
+            };
+            paint(false);
+            const text = this.add.text(x+9, y, `Nivel ${i+1}`, {
+                fontFamily, fontSize:'31px', fill:'#fff9d9'
+            }).setOrigin(0.5);
+            const zone = this.add.zone(x, y, 200, 90).setInteractive({useHandCursor:true});
+            zone.on('pointerover', () => paint(true));
+            zone.on('pointerout', () => paint(false));
+            zone.on('pointerup', pointer => {
+                if (pointer.getDistance() > 12 || Math.abs(pointer.downY + this.cameras.main.scrollY - y) > 45) return;
                 FamilyV2.touch();
-                // Guardar el nivel seleccionado en el registro de datos
-                this.registry.set('selectedLevel', levelNumber);
-                
-                // Iniciar el juego
+                this.registry.set('selectedLevel', i+1);
                 this.scene.start('BananaPartyGame');
             });
-            
-            // Guardar referencias para poder destruirlas después
-            this.levelButtons.push({
-                bg: buttonBg,
-                text: buttonText,
-                zone: buttonZone
-            });
-        }
-        
-        // Habilitar scroll con la rueda del ratón
-        this.input.on('wheel', (pointer, gameObjects, deltaX, deltaY, deltaZ) => {
-            const currentScrollY = this.cameras.main.scrollY;
-            const maxScrollY = worldHeight - height;
-            const newScrollY = Phaser.Math.Clamp(currentScrollY + deltaY * 0.5, 0, maxScrollY);
-            this.cameras.main.setScroll(0, newScrollY);
+            return {bg, text, zone};
         });
+        const scroll = dy => {
+            const camera = this.cameras.main;
+            camera.scrollY = Phaser.Math.Clamp(camera.scrollY + dy, 0, worldHeight - height);
+        };
+        this.input.on('wheel', (pointer, objects, dx, dy) => scroll(dy * 0.5));
         this.input.on('pointermove', pointer => {
-            if (!pointer.isDown) return;
-            const next = this.cameras.main.scrollY - (pointer.y - pointer.prevPosition.y);
-            this.cameras.main.setScroll(0, Phaser.Math.Clamp(next, 0, worldHeight - height));
+            if (pointer.isDown) scroll(pointer.prevPosition.y - pointer.y);
         });
     }
 }
@@ -1857,6 +2167,7 @@ class LevelSelectMenu extends Phaser.Scene {
 
 
 
+
 class BananaPartyGame extends Phaser.Scene {
     constructor() {
         super({ key: 'BananaPartyGame' });
@@ -1864,11 +2175,9 @@ class BananaPartyGame extends Phaser.Scene {
         this.maxHeight = 0;
         this.platforms = [];
         this.bananas = null; // Se inicializará como grupo de física en create()
-        this.bananaSprites = []; // Array de sprites de bananas para overlap
         this.currentLevel = 1; // Nivel actual (se establecerá desde el menú)
         this.goal = null; // Objeto meta
         this.levelHeight = 0; // Altura objetivo del nivel actual
-        this.menuButton = null; // Botón para volver al menú
     }
     
     init(data) {
@@ -1877,77 +2186,14 @@ class BananaPartyGame extends Phaser.Scene {
         this.currentLevel = selectedLevel;
     }
 
-    preload() {
-        // No necesitamos cargar assets, todo se genera con polígonos
-    }
-    
     createSprites() {
-        // Obtener colores del nivel actual
-        const levelColors = LEVELS.LEVEL_COLORS[(this.currentLevel - 1) % LEVELS.LEVEL_COLORS.length];
-        
-        // Crear plataformas como polígonos rectangulares simples con colores del nivel
-        for (let i = 0; i < PLATFORM.NUM_VARIATIONS; i++) {
-            const platformGraphics = this.add.graphics();
-            const width = PLATFORM.WIDTHS[i]; // Usar ancho directo del array
-            const grassHeight = PLATFORM.GRASS_HEIGHT;
-            const dirtHeight = PLATFORM.DIRT_HEIGHT;
-            const totalHeight = grassHeight + dirtHeight;
-            
-            // Rectángulo de tierra con color del nivel
-            platformGraphics.fillStyle(levelColors.dirt, 1);
-            platformGraphics.fillRect(0, grassHeight, width, dirtHeight);
-            
-            // Rectángulo de césped (superficie superior) con color del nivel
-            platformGraphics.fillStyle(levelColors.grass, 1);
-            platformGraphics.fillRect(0, 0, width, grassHeight);
-            
-            // Strata, pebbles and lit grass retain the exact collision rectangle.
-            platformGraphics.fillStyle(0x382c26, 0.25);
-            platformGraphics.fillRect(0, totalHeight-8, width, 8);
-            platformGraphics.fillStyle(0xe3bd80, 0.65);
-            for (let x=9; x<width; x+=21) platformGraphics.fillEllipse(x, grassHeight+12+(x%7), 9, 4);
-            platformGraphics.fillStyle(0xe4f0a0, 0.65);
-            platformGraphics.fillRect(0, 0, width, 3);
-            platformGraphics.fillStyle(0x285b32, 0.6);
-            for (let x=5; x<width; x+=13) platformGraphics.fillTriangle(x, 6, x+5, 15, x+8, 6);
-
-            platformGraphics.generateTexture(`${PLATFORM.TEXTURE_PLATFORM_PREFIX}${i + 1}`, width, totalHeight);
-            platformGraphics.destroy();
-        }
-    }
-    
-    createScenery() {
-        this.scenery = this.add.graphics().setScrollFactor(0).setDepth(-10);
-        const redraw = () => {
-            const dark = (window.FamilyV2?.theme?.() ?? (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
-            const g = this.scenery;
-            g.clear();
-            // Banded atmospheric layers are geometry, not a world-height bitmap.
-            for (let i = 0; i < 60; i++) {
-                g.fillStyle(dark ? Phaser.Display.Color.GetColor(15+i/5, 29+i*.4, 53+i*.6) : Phaser.Display.Color.GetColor(105+i*1.6, 185+i*.8, 211+i*.4), 1);
-                g.fillRect(0, i*10, 800, 11);
-            }
-            g.fillStyle(dark ? 0xe5efff : 0xffefb5, 1);
-            g.fillCircle(649, 105, dark ? 28 : 39);
-            if (dark) {
-                g.fillStyle(0xdcecff, 0.85);
-                for (let i=0;i<35;i++) g.fillCircle((i*137)%800, 28+(i*43)%260, i%3 ? 1 : 2);
-            }
-            for (let layer=0;layer<3;layer++) {
-                g.fillStyle(dark ? [0x263f58,0x214b50,0x173c3d][layer] : [0x8cbabd,0x579b85,0x31755c][layer], 1);
-                for (let i=0;i<7;i++) g.fillEllipse(i*145-30, 465+layer*85, 260, 390-layer*35);
-            }
-            for (let i=0;i<8;i++) {
-                const x=i%2 ? 772 : 24, y=65+i*76;
-                g.lineStyle(5, dark ? 0x375b4d : 0x52794b, 1);
-                g.lineBetween(x, y-65, x+10, y+65);
-                g.fillStyle(dark ? 0x295e4c : 0x38815a, 1);
-                g.fillEllipse(x+20,y,52,19); g.fillEllipse(x-15,y+24,48,18);
-            }
-        };
-        redraw();
-        window.addEventListener('familyv2:appearance', redraw);
-        this.events.once('shutdown', () => window.removeEventListener('familyv2:appearance', redraw));
+        const colors = LEVELS.LEVEL_COLORS[(this.currentLevel - 1) % LEVELS.LEVEL_COLORS.length];
+        PLATFORM.WIDTHS.forEach((width, i) => {
+            paintTexture(this, PLATFORM.TEXTURE_PLATFORM_PREFIX + (i + 1), width,
+                PLATFORM.GRASS_HEIGHT + PLATFORM.DIRT_HEIGHT, ctx => paintLedge(ctx, width, colors));
+        });
+        const width = this.cameras.main.width;
+        paintTexture(this, ASSETS.TEXTURE_GROUND, width, WORLD.GROUND_HEIGHT, ctx => paintLedge(ctx, width, colors));
     }
 
     createGoal() {
@@ -1963,32 +2209,6 @@ class BananaPartyGame extends Phaser.Scene {
         // Calcular posición de la meta (altura objetivo desde el suelo)
         const goalY = groundY - goalHeight;
         this.levelHeight = goalY;
-        
-        // Crear sprite de meta como polígono simple (bandera o arco) - MÁS GRANDE Y VISIBLE
-        if (!this.textures.exists('goal')) {
-            const goalGraphics = this.add.graphics();
-            const goalSize = LEVELS.GOAL_SIZE;
-            goalGraphics.fillStyle(LEVELS.GOAL_COLOR, 1);
-            goalGraphics.lineStyle(LEVELS.GOAL_BORDER_WIDTH, LEVELS.GOAL_BORDER_COLOR, 1);
-            
-            // Crear polígono de arco/bandera simple pero más grande
-            goalGraphics.beginPath();
-            goalGraphics.moveTo(goalSize * 0.2, 0);
-            goalGraphics.lineTo(goalSize * 0.8, 0);
-            goalGraphics.lineTo(goalSize * 0.8, goalSize * 0.6);
-            goalGraphics.lineTo(goalSize * 0.5, goalSize);
-            goalGraphics.lineTo(goalSize * 0.2, goalSize * 0.6);
-            goalGraphics.closePath();
-            goalGraphics.fillPath();
-            goalGraphics.strokePath();
-            
-            // Añadir un círculo brillante en el centro para hacerlo más visible
-            goalGraphics.fillStyle(LEVELS.GOAL_CENTER_CIRCLE_COLOR, LEVELS.GOAL_CENTER_CIRCLE_ALPHA);
-            goalGraphics.fillCircle(goalSize * 0.5, goalSize * 0.3, goalSize * LEVELS.GOAL_CENTER_CIRCLE_RADIUS_FACTOR);
-            
-            goalGraphics.generateTexture('goal', goalSize, goalSize);
-            goalGraphics.destroy();
-        }
         
         // Crear meta como sprite estático
         this.goal = this.add.sprite(width / 2, goalY, 'goal');
@@ -2034,7 +2254,6 @@ class BananaPartyGame extends Phaser.Scene {
         });
         this.platforms = [];
         this.bananas.clear(true, true);
-        this.bananaSprites = [];
         if (this.goal) {
             this.goal.destroy();
             this.goal = null;
@@ -2043,34 +2262,9 @@ class BananaPartyGame extends Phaser.Scene {
         // Regenerar sprites con nuevos colores
         this.createSprites();
         
-        // Regenerar fondo con nuevo color
-        const levelColors = LEVELS.LEVEL_COLORS[(this.currentLevel - 1) % LEVELS.LEVEL_COLORS.length];
         const { width, height } = this.cameras.main;
-        const worldHeight = height * WORLD.HEIGHT_MULTIPLIER;
-        
-        this.cameras.main.setBackgroundColor(levelColors.sky);
-        
-        // Regenerar suelo con nuevos colores
-        const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
-        if (this.ground) {
-            this.ground.clear(true, true);
-        }
-        this.ground = this.physics.add.staticGroup();
-        
-        const groundGraphics = this.add.graphics();
-        groundGraphics.fillStyle(levelColors.dirt, 1);
-        groundGraphics.fillRect(0, 0, width, WORLD.GROUND_DIRT_HEIGHT);
-        groundGraphics.fillStyle(levelColors.grass, 1);
-        groundGraphics.fillRect(0, 0, width, WORLD.GROUND_GRASS_HEIGHT);
-        groundGraphics.generateTexture(ASSETS.TEXTURE_GROUND, width, WORLD.GROUND_HEIGHT);
-        groundGraphics.destroy();
-        
-        const groundSprite = this.add.image(width / 2, groundY, ASSETS.TEXTURE_GROUND);
-        this.physics.add.existing(groundSprite, true);
-        groundSprite.setDepth(PLATFORM.DEPTH);
-        this.ground.add(groundSprite);
-        this.physics.add.collider(this.player.sprite, this.ground);
-        
+        const groundY = height * WORLD.HEIGHT_MULTIPLIER - WORLD.GROUND_Y_OFFSET;
+
         // Reposicionar jugador cerca del suelo
         const playerStartY = groundY - WORLD.PLAYER_START_OFFSET;
         const playerStartX = width / 2;
@@ -2084,27 +2278,6 @@ class BananaPartyGame extends Phaser.Scene {
         // Crear nueva meta
         this.createGoal();
         
-        // Recrear botón de menú si fue destruido
-        this.createMenuButton();
-        
-        // Actualizar UI (asegurar que existe y sus elementos están visibles)
-        if (!this.uiManager) {
-            this.uiManager = new UIManager(this);
-        } else {
-            // Asegurar que los elementos de UI estén visibles y actualizados
-            if (this.uiManager.bananaText) {
-                this.uiManager.bananaText.setVisible(true);
-                this.uiManager.bananaText.setDepth(100);
-            }
-            if (this.uiManager.heightText) {
-                this.uiManager.heightText.setVisible(true);
-                this.uiManager.heightText.setDepth(100);
-            }
-            if (this.uiManager.levelText) {
-                this.uiManager.levelText.setVisible(true);
-                this.uiManager.levelText.setDepth(100);
-            }
-        }
         this.uiManager.updateLevel(this.currentLevel);
         this.uiManager.updateBananaCount(this.bananasCollected);
         
@@ -2112,54 +2285,15 @@ class BananaPartyGame extends Phaser.Scene {
         this.uiManager.updateHeight(0);
     }
     
-    createMenuButton() {
-        // Destruir botón anterior si existe
-        if (this.menuButton) {
-            this.menuButton.destroy();
-        }
-        
-        // Crear botón para volver al menú
-        this.menuButton = this.add.text(this.cameras.main.width - 90, 90, 'Pistas', {
-            fontSize: '24px',
-            fontFamily: window.FamilyV2.fontFamily,
-            fill: '#FFFFFF',
-            stroke: '#000000',
-            strokeThickness: 3,
-            backgroundColor: '#000000',
-            padding: { x: 10, y: 5 }
-        });
-        this.menuButton.setInteractive({ useHandCursor: true });
-        this.menuButton.on('pointerdown', () => {
-            this.scene.start('LevelSelectMenu');
-        });
-        this.menuButton.setScrollFactor(0); // Fijo en pantalla
-        this.menuButton.setDepth(100); // Asegurar que esté por encima de todo
-    }
-
     create() {
         showControls(true);
         this.events.once('shutdown', () => showControls(false));
         this.createSprites();
-        this.createScenery();
+        addJungle(this);
         
         const { width, height } = this.cameras.main;
         const worldHeight = height * WORLD.HEIGHT_MULTIPLIER;
         this.physics.world.setBounds(WORLD.PHYSICS_BOUNDS_X, WORLD.PHYSICS_BOUNDS_Y, width, worldHeight);
-        
-        // Crear fondo con color del nivel actual
-        const levelColors = LEVELS.LEVEL_COLORS[(this.currentLevel - 1) % LEVELS.LEVEL_COLORS.length];
-        this.cameras.main.setBackgroundColor(levelColors.sky);
-        
-        const landscapeGraphics = this.add.graphics();
-        landscapeGraphics.fillStyle(PLATFORM.GRASS_COLOR, 1);
-        landscapeGraphics.fillRect(0, 0, width, WORLD.LANDSCAPE_HEIGHT);
-        landscapeGraphics.generateTexture(ASSETS.TEXTURE_LANDSCAPE, width, WORLD.LANDSCAPE_HEIGHT);
-        landscapeGraphics.destroy();
-        
-        const landscape = this.add.tileSprite(0, worldHeight - WORLD.LANDSCAPE_HEIGHT, width, WORLD.LANDSCAPE_HEIGHT, ASSETS.TEXTURE_LANDSCAPE);
-        landscape.setOrigin(0, 0);
-        landscape.setScrollFactor(CAMERA.LANDSCAPE_SCROLL_FACTOR, CAMERA.LANDSCAPE_SCROLL_FACTOR);
-        landscape.setDepth(2);
         
         this.cameras.main.setBounds(0, 0, width, worldHeight);
         // Deadzone más grande en Y para mantener al jugador en la parte inferior de la pantalla
@@ -2169,15 +2303,7 @@ class BananaPartyGame extends Phaser.Scene {
         const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
         this.ground = this.physics.add.staticGroup();
         
-        // Crear suelo con colores del nivel actual (reutilizar levelColors declarado arriba)
-        const groundGraphics = this.add.graphics();
-        groundGraphics.fillStyle(levelColors.dirt, 1);
-        groundGraphics.fillRect(0, 0, width, WORLD.GROUND_DIRT_HEIGHT);
-        groundGraphics.fillStyle(levelColors.grass, 1);
-        groundGraphics.fillRect(0, 0, width, WORLD.GROUND_GRASS_HEIGHT);
-        groundGraphics.generateTexture(ASSETS.TEXTURE_GROUND, width, WORLD.GROUND_HEIGHT);
-        groundGraphics.destroy();
-        
+        this.add.rectangle(width / 2, groundY + 25, width, 50, 0x492029).setDepth(PLATFORM.DEPTH - 1);
         const groundSprite = this.add.image(width / 2, groundY, ASSETS.TEXTURE_GROUND);
         this.physics.add.existing(groundSprite, true);
         groundSprite.setDepth(PLATFORM.DEPTH);
@@ -2191,9 +2317,6 @@ class BananaPartyGame extends Phaser.Scene {
         this.bananas = this.physics.add.staticGroup();
         this.uiManager = new UIManager(this);
         this.uiManager.updateLevel(this.currentLevel); // Inicializar nivel en UI
-        
-        // Crear o recrear botón para volver al menú
-        this.createMenuButton();
         
         this.createInitialPlatforms();
         
@@ -2240,8 +2363,6 @@ class BananaPartyGame extends Phaser.Scene {
             return; // No crear estadísticas si no estamos en localhost
         }
         
-        // Crear texto de debug debajo de los elementos de UI (altura y nivel están en Y=20 y Y=70)
-        // Colocarlo en Y=120 para que esté debajo del nivel (Y=70) con un poco de espacio
         this.debugText = this.add.text(20, 120, '', {
             fontSize: '16px',
             fontFamily: window.FamilyV2.fontFamily,
@@ -2460,90 +2581,10 @@ class BananaPartyGame extends Phaser.Scene {
             }
         });
         
-        console.log(`📐 Nivel ${this.currentLevel}: ${levelPreset.length} plataformas creadas según preset`);
+        console.log(`📐 Nivel ${this.currentLevel}: ${levelPreset.platforms.length} plataformas creadas según preset`);
     }
 
     createBanana(x, y) {
-        if (!this.textures.exists(ASSETS.TEXTURE_BANANA)) {
-            const bananaGraphics = this.add.graphics();
-            const bananaWidth = 40;
-            const bananaHeight = 60;
-            
-            // Dibujar banana estilo emoji 🍌 - forma curva simple y reconocible
-            // Cuerpo principal de la banana (forma curva como el emoji)
-            bananaGraphics.fillStyle(BANANA.TEMP_COLOR, 1); // Amarillo #FFD700
-            bananaGraphics.lineStyle(2, 0xFFA500, 1); // Borde naranja
-            
-            // Forma curva de banana estilo emoji - más simple y reconocible
-            bananaGraphics.beginPath();
-            // Parte superior (estrecha, donde está el tallo)
-            bananaGraphics.moveTo(16, 2);      // Superior izquierda
-            bananaGraphics.lineTo(24, 2);      // Superior derecha
-            // Lado derecho (curva hacia afuera)
-            bananaGraphics.lineTo(30, 5);      // 
-            bananaGraphics.lineTo(34, 10);     // 
-            bananaGraphics.lineTo(36, 18);     // 
-            bananaGraphics.lineTo(37, 26);     // 
-            bananaGraphics.lineTo(36, 34);     // Punto más ancho
-            bananaGraphics.lineTo(34, 42);     // 
-            bananaGraphics.lineTo(30, 50);     // 
-            bananaGraphics.lineTo(26, 56);     // 
-            bananaGraphics.lineTo(22, 59);     // 
-            // Parte inferior (punta redondeada)
-            bananaGraphics.lineTo(18, 60);     // Punta inferior
-            bananaGraphics.lineTo(14, 59);     // 
-            bananaGraphics.lineTo(10, 56);     // 
-            bananaGraphics.lineTo(6, 50);      // 
-            bananaGraphics.lineTo(4, 42);      // 
-            bananaGraphics.lineTo(3, 34);      // Punto más ancho izquierdo
-            bananaGraphics.lineTo(4, 26);      // 
-            bananaGraphics.lineTo(6, 18);      // 
-            bananaGraphics.lineTo(10, 10);     // 
-            bananaGraphics.lineTo(14, 5);      // 
-            bananaGraphics.lineTo(16, 2);      // Cerrar
-            bananaGraphics.closePath();
-            bananaGraphics.fillPath();
-            bananaGraphics.strokePath();
-            
-            // Líneas características del emoji de banana (3 líneas curvas)
-            bananaGraphics.lineStyle(2, 0xFFE55C, 0.8); // Amarillo más claro
-            // Línea 1 (superior)
-            bananaGraphics.beginPath();
-            bananaGraphics.moveTo(12, 8);
-            bananaGraphics.lineTo(16, 12);
-            bananaGraphics.lineTo(20, 18);
-            bananaGraphics.lineTo(22, 24);
-            bananaGraphics.lineTo(22, 30);
-            bananaGraphics.strokePath();
-            // Línea 2 (media)
-            bananaGraphics.beginPath();
-            bananaGraphics.moveTo(14, 16);
-            bananaGraphics.lineTo(18, 22);
-            bananaGraphics.lineTo(22, 28);
-            bananaGraphics.lineTo(26, 34);
-            bananaGraphics.lineTo(26, 40);
-            bananaGraphics.strokePath();
-            // Línea 3 (inferior)
-            bananaGraphics.beginPath();
-            bananaGraphics.moveTo(16, 24);
-            bananaGraphics.lineTo(20, 30);
-            bananaGraphics.lineTo(24, 36);
-            bananaGraphics.lineTo(28, 42);
-            bananaGraphics.lineTo(28, 48);
-            bananaGraphics.strokePath();
-            
-            // Tallo verde estilo emoji (más pequeño y redondeado)
-            bananaGraphics.fillStyle(BANANA.TEMP_STEM_COLOR, 1); // Verde #90EE90
-            bananaGraphics.lineStyle(1, 0x6B8E23, 1); // Borde verde oscuro
-            // Tallo redondeado
-            bananaGraphics.fillCircle(20, -3, 4); // Círculo pequeño para el tallo
-            bananaGraphics.strokeCircle(20, -3, 4);
-            
-            // Generar textura una sola vez
-            bananaGraphics.generateTexture(ASSETS.TEXTURE_BANANA, bananaWidth, bananaHeight);
-            bananaGraphics.destroy();
-        }
-        
         // Crear sprite de banana directamente en el grupo estático
         // Esto asegura que sea completamente estático desde el inicio
         const banana = this.bananas.create(x, y, ASSETS.TEXTURE_BANANA);
@@ -2561,11 +2602,15 @@ class BananaPartyGame extends Phaser.Scene {
             }
         });
         
-        this.bananaSprites.push(banana);
     }
 
     collectBanana(player, banana) {
         if (banana && banana.active) {
+            if (FamilyV2.motionAllowed()) {
+                const reward = this.add.image(banana.x, banana.y, ASSETS.TEXTURE_BANANA).setDepth(12);
+                this.tweens.add({targets: reward, y: banana.y - 72, angle: 32, alpha: 0,
+                    duration: 300, onComplete: () => reward.destroy()});
+            }
             banana.destroy();
             this.bananasCollected++;
             FamilyV2.touch();
@@ -2590,7 +2635,7 @@ class BananaPartyGame extends Phaser.Scene {
             const worldHeight = this.cameras.main.height * WORLD.HEIGHT_MULTIPLIER;
             const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
             const heightFromGround = groundY - playerY;
-            this.uiManager.updateHeight(Math.floor(heightFromGround / WORLD.METERS_DIVISOR));
+            this.uiManager.updateHeight(heightFromGround);
         }
         
         // Actualizar estadísticas de debug
@@ -2628,7 +2673,7 @@ const config = {
         height: 600
     },
     render: {
-        antialias: false, // Desactivar antialiasing para evitar desenfoque
+        antialias: true, // Suavizar el escalado de las ilustraciones en Canvas.
         pixelArt: false,
         roundPixels: true // Redondear píxeles globalmente
     }

@@ -1,5 +1,12 @@
 # Banana Party 2.0.0
 
+## Selva · jungle1
+
+- Phaser 3.70 Canvas, sin nuevos paquetes. `src/jungle.js` pinta una textura por tema de 800 × 600, reutilizada en selector y nivel. El fondo exterior reducido no cambia la escala ni los contactos del juego.
+- `src/monkey.js` dibuja siete poses originales; `src/art.js` prepara texturas de plataformas, plátanos y meta. Se conservan el cuerpo de 70 × 90, los saltos, los 50 niveles y sus posiciones. El movimiento reducido evita los adornos y mantiene la distinción entre subida y caída.
+- La barra superior muestra nivel, altura en metros (una sola conversión) y plátanos. Pistas e Inicio vuelven al selector. El contador de plátanos se conserva al volver al menú de la misma sesión de juego; no equivale a los puntos de logro.
+- `make build check test` reconstruye y comprueba el paquete, simula una ruta con física real hasta nivel 2, comprueba el contador, las poses aéreas, la reentrada y la selección del nivel 50 sin red. No implica completar todos los niveles ni medir una tablet física.
+
 ## Cambios de esta versión
 
 - Kit Family V2 local: fuente, tema claro/oscuro/sistema, viewport y puntos de sesión de una hora.
