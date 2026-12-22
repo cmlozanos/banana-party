@@ -8,6 +8,10 @@ const { checkTouchUI } = require('./touch-check.cjs');
 const root = path.resolve(__dirname, '..');
 async function startLevel(page) {
     await page.waitForFunction(() => __capturedGame.scene.isActive('LevelSelectMenu'));
+    if (page.viewportSize().width === 740) {
+        assert(await page.locator('#modes').evaluate(grid => grid.scrollHeight <= grid.clientHeight),
+            'All nine modes fit in short landscape');
+    }
     await page.tap('[data-mode=classic]');
     await page.tap('#pick-level');
     await page.waitForFunction(() => __capturedGame.scene.getScene('LevelSelectMenu').levelButtons?.[0].zone.active);
