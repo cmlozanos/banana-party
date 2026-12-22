@@ -15,26 +15,33 @@ export function paintTexture(scene, key, width, height, draw) {
 }
 
 export function addJungle(scene) {
-    const dark = () => FamilyV2.theme() === 'dark';
-    const key = () => dark() ? 'jungle-night' : 'jungle-day';
-    function prepare() {
-        if (!scene.textures.exists(key())) paintTexture(scene, key(), 800, 600, ctx => paintJungle(ctx, dark()));
-        const backdrop = document.getElementById('backdrop');
-        if (backdrop.dataset.theme === key()) return;
-        const ctx = backdrop.getContext('2d');
-        ctx.filter = 'blur(3px)';
-        ctx.drawImage(scene.textures.get(key()).getSourceImage(), -8, -6, 216, 162);
-        backdrop.dataset.theme = key();
-    }
-    prepare();
-    const jungle = scene.add.image(0, 0, key()).setOrigin(0).setScrollFactor(0).setDepth(-10);
+    const jungle = scene.add.image(0, 0, '__DEFAULT').setOrigin(0).setScrollFactor(0).setDepth(-10);
     function refresh() {
-        if (jungle.texture.key === key()) return;
-        prepare();
-        jungle.setTexture(key());
+        const { width, height } = scene.scale.gameSize;
+        const pixelScale = Math.min(1, 1024 / Math.max(width, height));
+        const w = Math.round(width * pixelScale), h = Math.round(height * pixelScale);
+        const dark = FamilyV2.theme() === 'dark';
+        const texture = scene.textures.exists('jungle') ? scene.textures.get('jungle')
+            : scene.textures.createCanvas('jungle', w, h);
+        if (texture.width !== w || texture.height !== h || texture.dark !== dark) {
+            texture.setSize(w, h);
+            const ctx = texture.getContext();
+            ctx.save();
+            ctx.scale(w / 800, h / 600);
+            paintJungle(ctx, dark);
+            ctx.restore();
+            texture.dark = dark;
+            texture.refresh();
+        }
+        jungle.setTexture('jungle').setDisplaySize(width, height);
     }
+    refresh();
+    scene.scale.on('resize', refresh);
     window.addEventListener('familyv2:appearance', refresh);
-    scene.events.once('shutdown', () => window.removeEventListener('familyv2:appearance', refresh));
+    scene.events.once('shutdown', () => {
+        scene.scale.off('resize', refresh);
+        window.removeEventListener('familyv2:appearance', refresh);
+    });
     if (!scene.textures.exists('mono-idle')) {
         for (const pose of ['idle','blink','run1','run2','jump','fall','land']) {
             paintTexture(scene, 'mono-' + pose, PLAYER.WIDTH, PLAYER.HEIGHT, ctx => paintMonkey(ctx, pose));

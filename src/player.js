@@ -105,10 +105,7 @@ export class Player {
             this.sprite.setTexture('mono-' + pose);
         }
 
-        // Redondear posición solo cuando está en el suelo para evitar saltos visuales durante el movimiento
-        if (this.isGrounded) {
-            this.sprite.x = Math.round(this.sprite.x);
-            this.sprite.y = Math.round(this.sprite.y);
-        }
+        // Phaser rounds the rendered image only. Writing integer coordinates here
+        // fights Arcade's half-pixel platform contacts on alternate physics ticks.
     }
 }

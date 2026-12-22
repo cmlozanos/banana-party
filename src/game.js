@@ -44,13 +44,13 @@ class BananaPartyGame extends Phaser.Scene {
             paintTexture(this, PLATFORM.TEXTURE_PLATFORM_PREFIX + (i + 1), width,
                 PLATFORM.GRASS_HEIGHT + PLATFORM.DIRT_HEIGHT, ctx => paintLedge(ctx, width, colors));
         });
-        const width = this.cameras.main.width;
+        const width = WORLD.WIDTH;
         paintTexture(this, ASSETS.TEXTURE_GROUND, width, WORLD.GROUND_HEIGHT, ctx => paintLedge(ctx, width, colors));
     }
 
     createGoal() {
-        const { width } = this.cameras.main;
-        const worldHeight = this.cameras.main.height * WORLD.HEIGHT_MULTIPLIER;
+        const { width } = this.scale.gameSize;
+        const worldHeight = WORLD.HEIGHT;
         const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
         
         // Obtener el preset del nivel actual para usar su goalHeight
@@ -66,13 +66,8 @@ class BananaPartyGame extends Phaser.Scene {
         this.goal = this.add.sprite(width / 2, goalY, 'goal');
         this.physics.add.existing(this.goal, true);
         
-        // Configurar cuerpo de colisión más grande para facilitar el contacto
-        this.goal.body.setSize(LEVELS.GOAL_COLLISION_SIZE, LEVELS.GOAL_COLLISION_SIZE);
-        this.goal.body.setOffset(
-            (LEVELS.GOAL_SIZE - LEVELS.GOAL_COLLISION_SIZE) / 2,
-            (LEVELS.GOAL_SIZE - LEVELS.GOAL_COLLISION_SIZE) / 2
-        );
-        
+        this.fitGoal();
+
         this.goal.setDepth(LEVELS.GOAL_DEPTH);
         this.goal.setOrigin(0.5, 0.5);
         this.goal.setScale(1.0);
@@ -86,6 +81,13 @@ class BananaPartyGame extends Phaser.Scene {
         console.log(`🎯 Meta creada en Y: ${goalY}, Altura del nivel: ${goalHeight}`);
     }
     
+    fitGoal() {
+        const body = this.goal.body;
+        body.setOffset(0, 0);
+        body.updateFromGameObject();
+        body.setSize(LEVELS.GOAL_COLLISION_SIZE, LEVELS.GOAL_COLLISION_SIZE);
+    }
+
     reachGoal(player, goal) {
         if (window.FamilyV2) FamilyV2.award('level-' + this.currentLevel, 10);
         // Avanzar al siguiente nivel
@@ -114,8 +116,8 @@ class BananaPartyGame extends Phaser.Scene {
         // Regenerar sprites con nuevos colores
         this.createSprites();
         
-        const { width, height } = this.cameras.main;
-        const groundY = height * WORLD.HEIGHT_MULTIPLIER - WORLD.GROUND_Y_OFFSET;
+        const { width } = this.scale.gameSize;
+        const groundY = WORLD.HEIGHT - WORLD.GROUND_Y_OFFSET;
 
         // Reposicionar jugador cerca del suelo
         const playerStartY = groundY - WORLD.PLAYER_START_OFFSET;
@@ -129,6 +131,7 @@ class BananaPartyGame extends Phaser.Scene {
         
         // Crear nueva meta
         this.createGoal();
+        this.followPlayer(1);
         
         this.uiManager.updateLevel(this.currentLevel);
         this.uiManager.updateBananaCount(this.bananasCollected);
@@ -143,23 +146,19 @@ class BananaPartyGame extends Phaser.Scene {
         this.createSprites();
         addJungle(this);
         
-        const { width, height } = this.cameras.main;
-        const worldHeight = height * WORLD.HEIGHT_MULTIPLIER;
+        const { width } = this.scale.gameSize;
+        const worldHeight = WORLD.HEIGHT;
         this.physics.world.setBounds(WORLD.PHYSICS_BOUNDS_X, WORLD.PHYSICS_BOUNDS_Y, width, worldHeight);
-        
-        this.cameras.main.setBounds(0, 0, width, worldHeight);
-        // Deadzone más grande en Y para mantener al jugador en la parte inferior de la pantalla
-        // Esto permite ver las siguientes 3 plataformas arriba
-        this.cameras.main.setDeadzone(CAMERA.DEADZONE_X, CAMERA.DEADZONE_Y);
         
         const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
         this.ground = this.physics.add.staticGroup();
         
-        this.add.rectangle(width / 2, groundY + 25, width, 50, 0x492029).setDepth(PLATFORM.DEPTH - 1);
+        this.soil = this.add.rectangle(width / 2, groundY + 25, width, 50, 0x492029).setDepth(PLATFORM.DEPTH - 1);
         const groundSprite = this.add.image(width / 2, groundY, ASSETS.TEXTURE_GROUND);
         this.physics.add.existing(groundSprite, true);
         groundSprite.setDepth(PLATFORM.DEPTH);
         this.ground.add(groundSprite);
+        this.floor = groundSprite;
         
         const playerStartY = groundY - WORLD.PLAYER_START_OFFSET;
         const playerStartX = width / 2;
@@ -177,30 +176,22 @@ class BananaPartyGame extends Phaser.Scene {
         
         this.physics.add.collider(this.player.sprite, this.ground);
         this.player.sprite.body.setCollideWorldBounds(true);
-        this.player.sprite.body.setBoundsRectangle(new Phaser.Geom.Rectangle(0, 0, width, worldHeight));
+
         // Usar overlap con el grupo estático de bananas
         this.physics.add.overlap(this.player.sprite, this.bananas, this.collectBanana, null, this);
         
         this.cursors = this.input.keyboard.createCursorKeys();
+        // A touch selection after Home can leave keyboard events inside the family bar.
+        this.game.canvas.tabIndex = -1;
+        this.game.canvas.focus({preventScroll:true});
         
-        // Configurar cámara para mantener al jugador en la parte inferior de la pantalla
-        // Posicionar cámara inicialmente para que el jugador esté en la parte inferior
-        const cameraY = Math.max(0, playerStartY - height * 0.75);
-        this.cameras.main.setScroll(0, cameraY);
         this.maxHeight = playerStartY;
-        
-        // Configurar seguimiento con deadzone grande en Y para mantener jugador abajo
-        this.cameras.main.startFollow(this.player.sprite, false, CAMERA.FOLLOW_LERP_X, CAMERA.FOLLOW_LERP_Y);
-        
-        // Offset para mantener al jugador en la parte inferior
-        // Offset positivo mueve la cámara hacia abajo relativo al jugador (jugador se ve más arriba)
-        // Offset negativo mueve la cámara hacia arriba relativo al jugador (jugador se ve más abajo)
-        // Queremos offset negativo pequeño para mantener jugador abajo en pantalla
-        this.cameras.main.setFollowOffset(0, -height * 0.2);
-        
-        // Redondear píxeles para evitar desenfoque al moverse
-        this.cameras.main.setRoundPixels(true);
-        
+        this.playWidth = width;
+        this.playHeight = 0;
+        this.resizePlayfield();
+        this.scale.on('resize', this.resizePlayfield, this);
+        this.events.once('shutdown', () => this.scale.off('resize', this.resizePlayfield, this));
+
         // Crear estadísticas de debug solo en localhost
         if (new URLSearchParams(location.search).has('debug')) this.createDebugStats();
     }
@@ -273,31 +264,44 @@ class BananaPartyGame extends Phaser.Scene {
         this.debugText.setText(debugInfo);
     }
 
-    // Función auxiliar para configurar el cuerpo de colisión de una plataforma
-    setupPlatformCollision(platformSprite) {
-        platformSprite.setOrigin(0.5, 0.5);
-        
-        // Calcular dimensiones esperadas basadas en las constantes
-        const totalVisualHeight = (PLATFORM.GRASS_HEIGHT + PLATFORM.DIRT_HEIGHT) * PLATFORM.SCALE;
-        const totalVisualWidth = platformSprite.width || (PLATFORM.BASE_WIDTH * PLATFORM.SCALE);
-        const grassVisualHeight = PLATFORM.GRASS_HEIGHT * PLATFORM.SCALE;
-        const collisionWidth = totalVisualWidth * PLATFORM.COLLISION_WIDTH_FACTOR;
-        
-        // Configurar el cuerpo de colisión inmediatamente
-        platformSprite.body.setSize(collisionWidth, grassVisualHeight);
-        platformSprite.body.setOffset(0, -totalVisualHeight / 2);
-        
-        // Asegurar que el cuerpo se actualice después de que el sprite tenga sus dimensiones reales
-        this.time.delayedCall(10, () => {
-            const actualHeight = platformSprite.height;
-            const actualWidth = platformSprite.width;
-            const actualGrassHeight = PLATFORM.GRASS_HEIGHT * PLATFORM.SCALE;
-            const actualCollisionWidth = actualWidth * PLATFORM.COLLISION_WIDTH_FACTOR;
-            
-            platformSprite.body.setSize(actualCollisionWidth, actualGrassHeight);
-            platformSprite.body.setOffset(0, -actualHeight / 2);
-            platformSprite.body.updateFromGameObject();
-        });
+    // Scale horizontal travel, platforms and input together. The jump arc and
+    // level heights stay in world units even during a mid-air rotation.
+    resizePlayfield() {
+        const { width, height } = this.scale.gameSize;
+        if (width === this.playWidth && height === this.playHeight) return;
+        const ratio = width / this.playWidth;
+        const factor = width / WORLD.WIDTH;
+        this.playWidth = width;
+        this.playHeight = height;
+        this.physics.world.setBounds(0, 0, width, WORLD.HEIGHT);
+        const sprite = this.player.sprite;
+        this.player.speed = PLAYER.SPEED * factor;
+        sprite.body.setMaxVelocity(PLAYER.MAX_VELOCITY_X * factor, PLAYER.MAX_VELOCITY_Y);
+        sprite.body.velocity.x *= ratio;
+        sprite.x = Phaser.Math.Clamp(sprite.x * ratio, PLAYER.BODY_WIDTH / 2, width - PLAYER.BODY_WIDTH / 2);
+        sprite.body.updateFromGameObject();
+        this.floor.setX(width / 2).setDisplaySize(width, WORLD.GROUND_HEIGHT);
+        this.floor.body.updateFromGameObject();
+        this.soil.setX(width / 2).setDisplaySize(width, 50);
+        for (const platform of this.platforms) {
+            platform.setX(platform.getData('fraction') * width).setScale(PLATFORM.SCALE * factor, PLATFORM.SCALE);
+            platform.body.updateFromGameObject();
+        }
+        for (const fruit of this.bananas.getChildren()) {
+            fruit.setX(fruit.getData('fraction') * width);
+            this.fitFruit(fruit);
+        }
+        this.goal.setX(width / 2);
+        this.fitGoal();
+        this.cameras.main.setSize(width, height).setBounds(0, 0, width, WORLD.HEIGHT).setRoundPixels(true);
+        this.followPlayer(1);
+    }
+
+    followPlayer(blend) {
+        const camera = this.cameras.main;
+        const target = this.player.sprite.y - camera.height * CAMERA.PLAYER_LINE;
+        const gap = target - camera.scrollY;
+        camera.scrollY = Math.abs(gap) < 1 ? target : camera.scrollY + gap * blend;
     }
 
     // Callback de proceso para collider: solo permite colisión cuando el jugador viene desde arriba
@@ -339,44 +343,9 @@ class BananaPartyGame extends Phaser.Scene {
         return playerBody.velocity.y >= 0;
     }
 
-    checkPlayerOnPlatforms() {
-        // Función de estabilización adicional para asegurar que el jugador se mantenga sobre las plataformas
-        // Esto es un respaldo en caso de que haya problemas menores con la física
-        const playerSprite = this.player.sprite;
-        const playerVelocityY = playerSprite.body.velocity.y;
-        
-        // Solo verificar si el jugador está cayendo muy lentamente o estático
-        if (playerVelocityY > 0 && playerVelocityY < 10) {
-            for (const platform of this.platforms) {
-                if (!platform.body) continue;
-                
-                const platformTop = platform.y - (platform.height / 2);
-                const playerBottom = playerSprite.y + (playerSprite.body.height / 2);
-                const playerLeft = playerSprite.x - (playerSprite.body.width / 2);
-                const playerRight = playerSprite.x + (playerSprite.body.width / 2);
-                const platformBodyWidth = platform.body.width || platform.width * PLATFORM.COLLISION_WIDTH_FACTOR;
-                const platformLeft = platform.x - (platformBodyWidth / 2);
-                const platformRight = platform.x + (platformBodyWidth / 2);
-                
-                const isHorizontallyOverPlatform = playerRight > platformLeft && playerLeft < platformRight;
-                const isVeryCloseToPlatformTop = playerBottom >= platformTop - 2 && playerBottom <= platformTop + 5;
-                
-                // Solo ajustar si está muy cerca y horizontalmente sobre la plataforma
-                if (isHorizontallyOverPlatform && isVeryCloseToPlatformTop) {
-                    playerSprite.body.setVelocityY(0);
-                    playerSprite.y = platformTop - (playerSprite.body.height / 2) - 0.5;
-                    playerSprite.body.touching.down = true;
-                    playerSprite.body.blocked.down = true;
-                    this.player.isGrounded = true;
-                    break;
-                }
-            }
-        }
-    }
-
     createInitialPlatforms() {
-        const { width, height } = this.cameras.main;
-        const worldHeight = height * WORLD.HEIGHT_MULTIPLIER;
+        const { width } = this.scale.gameSize;
+        const worldHeight = WORLD.HEIGHT;
         const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
         
         // Obtener el preset del nivel actual
@@ -402,10 +371,11 @@ class BananaPartyGame extends Phaser.Scene {
             const platformType = `${PLATFORM.TEXTURE_PLATFORM_PREFIX}${platformData.type + 1}`;
             
             const platformSprite = this.add.sprite(x, y, platformType);
-            platformSprite.setScale(PLATFORM.SCALE);
+            platformSprite.setScale(PLATFORM.SCALE * width / WORLD.WIDTH, PLATFORM.SCALE);
             this.physics.add.existing(platformSprite, true);
             platformSprite.setDepth(PLATFORM.DEPTH);
-            this.setupPlatformCollision(platformSprite);
+            platformSprite.setData('fraction', platformData.x);
+            platformSprite.body.updateFromGameObject();
             platformSprite.setData('isPlatform', true);
             this.platforms.push(platformSprite);
             
@@ -444,16 +414,15 @@ class BananaPartyGame extends Phaser.Scene {
         banana.setDepth(BANANA.DEPTH);
         banana.setOrigin(0.5, 0.5);
         
-        // Configurar cuerpo de colisión después de que el sprite tenga dimensiones correctas
-        this.time.delayedCall(10, () => {
-            if (banana && banana.active && banana.body) {
-                banana.body.setSize(
-                    banana.width * BANANA.COLLISION_WIDTH_FACTOR, 
-                    banana.height * BANANA.COLLISION_HEIGHT_FACTOR
-                );
-            }
-        });
-        
+        banana.setData('fraction', x / this.scale.width);
+        this.fitFruit(banana);
+    }
+
+    fitFruit(banana) {
+        banana.body.setOffset(0, 0);
+        banana.body.updateFromGameObject();
+        banana.body.setSize(banana.width * BANANA.COLLISION_WIDTH_FACTOR,
+            banana.height * BANANA.COLLISION_HEIGHT_FACTOR);
     }
 
     collectBanana(player, banana) {
@@ -470,13 +439,12 @@ class BananaPartyGame extends Phaser.Scene {
         }
     }
 
-    update() {
+    update(time, delta) {
         // Actualizar jugador
         this.player.update(this.cursors);
         
-        // Verificar continuamente si el jugador está sobre una plataforma (estabilización)
-        this.checkPlayerOnPlatforms();
-        
+        this.followPlayer(1 - Math.exp(-delta / 85));
+
         // Obtener posición del jugador una sola vez
         const playerY = this.player.sprite.y;
         
@@ -484,7 +452,7 @@ class BananaPartyGame extends Phaser.Scene {
         if (playerY < this.maxHeight) {
             this.maxHeight = playerY;
             // Calcular altura desde el suelo (groundY es la referencia)
-            const worldHeight = this.cameras.main.height * WORLD.HEIGHT_MULTIPLIER;
+            const worldHeight = WORLD.HEIGHT;
             const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
             const heightFromGround = groundY - playerY;
             this.uiManager.updateHeight(heightFromGround);
@@ -502,12 +470,16 @@ class BananaPartyGame extends Phaser.Scene {
     // Función eliminada: generateNewPlatforms() ya no se usa con niveles predefinidos
 }
 
-// Configuración de Phaser - Pantalla completa
+// One logical canvas matching the visible aspect, independent of device DPR.
+const container = document.getElementById('game-container');
+function viewport() {
+    const aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+    const width = Math.max(CAMERA.MIN_WIDTH, Math.round(CAMERA.VIEW_HEIGHT * aspect));
+    return { width, height: Math.round(width / aspect) };
+}
 const config = {
-    // Canvas is reliable on old Android GPUs; no effects require WebGL.
     type: Phaser.CANVAS,
-    width: 800,
-    height: 600,
+    ...viewport(),
     parent: 'game-container',
     audio: { noAudio: true },
     physics: {
@@ -518,12 +490,7 @@ const config = {
         }
     },
     scene: [LevelSelectMenu, BananaPartyGame], // Menú primero, luego el juego
-    scale: {
-        mode: Phaser.Scale.FIT,
-        autoCenter: GAME.SCALE_AUTO_CENTER,
-        width: 800,
-        height: 600
-    },
+    scale: { mode: Phaser.Scale.NONE },
     render: {
         antialias: true, // Suavizar el escalado de las ilustraciones en Canvas.
         pixelArt: false,
@@ -540,6 +507,16 @@ if (!window.LearningGate || !window.Phaser) {
     let familyPaused = false;
     let gatePaused = false;
     const game = new Phaser.Game(config);
+    const observer = new ResizeObserver(() => {
+        if (!game.isBooted || !container.clientWidth || !container.clientHeight) return;
+        const { width, height } = viewport();
+        if (width !== game.scale.width || height !== game.scale.height) {
+            resetInput();
+            game.scale.resize(width, height);
+        } else game.scale.refresh();
+    });
+    observer.observe(container);
+    game.events.once('destroy', () => observer.disconnect());
     FamilyV2.fontReady.then(() => {
         const menu = game.scene.getScene('LevelSelectMenu');
         if (menu && menu.scene.isActive()) menu.scene.restart();

@@ -8,7 +8,7 @@ export const PLAYER = {
     SPEED: 300,
     JUMP_POWER: -1400, // Saltos más naturales y controlables
     GRAVITY: 800,
-    BOUNCE: 0.1,
+    BOUNCE: 0,
     MAX_VELOCITY_X: 500,
     MAX_VELOCITY_Y: 1500, // Velocidad máxima vertical más razonable
     FRICTION: 0.8, // Factor de fricción al dejar de moverse
@@ -142,8 +142,9 @@ export const BANANA = {
 };
 
 export const WORLD = {
-    // Altura del mundo (multiplicador de la altura de pantalla)
-    HEIGHT_MULTIPLIER: 10,
+    // La rotación cambia la vista, nunca la altura de los niveles.
+    WIDTH: 800,
+    HEIGHT: 6000,
     
     // Suelo
     GROUND_Y_OFFSET: 50, // Offset desde el fondo del mundo
@@ -169,24 +170,9 @@ export const WORLD = {
 };
 
 export const CAMERA = {
-    // Scroll factors (velocidad de scroll relativa al jugador)
-    BACKGROUND_SCROLL_FACTOR: 0.3,
-    CLOUD_SCROLL_FACTOR: 0.2,
-    LANDSCAPE_SCROLL_FACTOR: 0.5,
-    
-    // Seguimiento del jugador
-    FOLLOW_LERP_X: 0, // Sin seguimiento horizontal
-    FOLLOW_LERP_Y: 0.1, // Seguimiento vertical suave
-    
-    // Offset para posicionar al jugador en la parte inferior de la pantalla
-    // Offset positivo mueve la cámara hacia abajo, manteniendo al jugador arriba en pantalla
-    // Offset negativo mueve la cámara hacia arriba, manteniendo al jugador abajo en pantalla
-    FOLLOW_OFFSET_Y: 0, // Se calculará dinámicamente para mantener jugador abajo
-    
-    // Deadzone (área donde la cámara no se mueve)
-    // Deadzone grande en Y para mantener al jugador en la parte inferior de la pantalla
-    DEADZONE_X: 0,
-    DEADZONE_Y: 300 // Deadzone grande para mantener jugador en parte inferior
+    VIEW_HEIGHT: 960,
+    MIN_WIDTH: 680,
+    PLAYER_LINE: 0.72
 };
 
 export const BACKGROUND = {

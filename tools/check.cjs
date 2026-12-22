@@ -18,13 +18,24 @@ const game = fs.readFileSync('src/game.js','utf8');
 assert(!game.includes('bgGraphics'));
 assert(game.includes('game.pause()') && game.includes('game.resume()'));
 const constants = fs.readFileSync('src/constants.js','utf8').replace(/^export /gm,'');
-const models = vm.runInNewContext(constants + '\n;({PLAYER,PHYSICS,WORLD,LEVELS})', {Phaser:{Scale:{RESIZE:5,CENTER_BOTH:1}}});
+const models = vm.runInNewContext(constants + '\n;({PLAYER,PHYSICS,WORLD,LEVELS,PLATFORM})', {Phaser:{Scale:{RESIZE:5,CENTER_BOTH:1}}});
 assert.equal(models.LEVELS.PRESETS.length,50);
 const rise = models.PLAYER.JUMP_POWER ** 2 / (2 * (models.PLAYER.GRAVITY + models.PHYSICS.GRAVITY_Y));
 for (const level of models.LEVELS.PRESETS) {
-  assert(level.goalHeight < 600 * models.WORLD.HEIGHT_MULTIPLIER - models.WORLD.GROUND_Y_OFFSET);
-  let previous = 0;
-  for (const platform of level.platforms) { assert(platform.y - previous <= rise, 'Unreachable vertical gap'); previous = platform.y; }
+  assert(level.goalHeight < models.WORLD.HEIGHT - models.WORLD.GROUND_Y_OFFSET);
+  // Horizontal speed, platform widths and centre distances share the same scale.
+  const { PLAYER, PHYSICS, WORLD, PLATFORM } = models;
+  const gravity = PLAYER.GRAVITY + PHYSICS.GRAVITY_Y;
+  let previous = { x:0.5, y:0, half:0 };
+  for (const platform of level.platforms) {
+    const dy = platform.y - previous.y;
+    assert(dy <= rise, 'Unreachable vertical gap');
+    const flight = (-PLAYER.JUMP_POWER + Math.sqrt(PLAYER.JUMP_POWER ** 2 - 2 * gravity * dy)) / gravity;
+    const half = PLATFORM.WIDTHS[platform.type] * PLATFORM.SCALE / 2;
+    const gap = Math.abs(platform.x - previous.x) * WORLD.WIDTH - half - previous.half;
+    assert(gap <= flight * PLAYER.SPEED, 'Unreachable horizontal gap');
+    previous = { ...platform, half };
+  }
 }
 const sw = {self: {addEventListener() {}}}; vm.runInNewContext(fs.readFileSync('sw.js','utf8'),sw);
 for (const file of sw.FILES) assert(fs.existsSync(file.split('?')[0]), file);
@@ -40,7 +51,7 @@ new vm.Script(fs.readFileSync('family-v2/family.js','utf8'));
 console.log('PASS V2 classic kit, slug and all four exact offline assets');
 
 // Phaser passes GameObjects to process callbacks: ascend through, land while falling.
-const collisionMethod = game.slice(game.indexOf('    processPlatformCollision('), game.indexOf('    checkPlayerOnPlatforms('));
+const collisionMethod = game.slice(game.indexOf('    processPlatformCollision('), game.indexOf('    createInitialPlatforms('));
 const collision = vm.runInNewContext('({' + collisionMethod + '})').processPlatformCollision;
 const player = {body:{velocity:{y:-100}}};player.body.gameObject=player;
 assert.equal(collision.call({player:{sprite:player}},player,{body:{}}),false,'ascending player passes through platform');

@@ -12,7 +12,7 @@ const PLAYER = {
     SPEED: 300,
     JUMP_POWER: -1400, // Saltos más naturales y controlables
     GRAVITY: 800,
-    BOUNCE: 0.1,
+    BOUNCE: 0,
     MAX_VELOCITY_X: 500,
     MAX_VELOCITY_Y: 1500, // Velocidad máxima vertical más razonable
     FRICTION: 0.8, // Factor de fricción al dejar de moverse
@@ -146,8 +146,9 @@ const BANANA = {
 };
 
 const WORLD = {
-    // Altura del mundo (multiplicador de la altura de pantalla)
-    HEIGHT_MULTIPLIER: 10,
+    // La rotación cambia la vista, nunca la altura de los niveles.
+    WIDTH: 800,
+    HEIGHT: 6000,
     
     // Suelo
     GROUND_Y_OFFSET: 50, // Offset desde el fondo del mundo
@@ -173,24 +174,9 @@ const WORLD = {
 };
 
 const CAMERA = {
-    // Scroll factors (velocidad de scroll relativa al jugador)
-    BACKGROUND_SCROLL_FACTOR: 0.3,
-    CLOUD_SCROLL_FACTOR: 0.2,
-    LANDSCAPE_SCROLL_FACTOR: 0.5,
-    
-    // Seguimiento del jugador
-    FOLLOW_LERP_X: 0, // Sin seguimiento horizontal
-    FOLLOW_LERP_Y: 0.1, // Seguimiento vertical suave
-    
-    // Offset para posicionar al jugador en la parte inferior de la pantalla
-    // Offset positivo mueve la cámara hacia abajo, manteniendo al jugador arriba en pantalla
-    // Offset negativo mueve la cámara hacia arriba, manteniendo al jugador abajo en pantalla
-    FOLLOW_OFFSET_Y: 0, // Se calculará dinámicamente para mantener jugador abajo
-    
-    // Deadzone (área donde la cámara no se mueve)
-    // Deadzone grande en Y para mantener al jugador en la parte inferior de la pantalla
-    DEADZONE_X: 0,
-    DEADZONE_Y: 300 // Deadzone grande para mantener jugador en parte inferior
+    VIEW_HEIGHT: 960,
+    MIN_WIDTH: 680,
+    PLAYER_LINE: 0.72
 };
 
 const BACKGROUND = {
@@ -1433,9 +1419,10 @@ document.querySelectorAll('[data-control]').forEach(button => {
 window.addEventListener('blur', clearControls);
 document.addEventListener('visibilitychange', clearControls);
 
-// Paint a static 800 × 600 backdrop. Repaint only when the appearance changes.
+// Compose in 800 × 600 coordinates. Counter-scale round details on tall or wide screens.
 function paintJungle(ctx, dark) {
     const color = (day, night) => dark ? night : day;
+    const aspect = ctx.canvas.width / ctx.canvas.height / (800 / 600);
     const tau = Math.PI * 2;
     // Local seed keeps the landscape stable and never consumes gameplay randomness.
     let seed = 8317;
@@ -1496,6 +1483,10 @@ function paintJungle(ctx, dark) {
             else oval(x, y, .4 + random(), .85, '#d5f8ffad');
         }
     }
+    ctx.save();
+    ctx.translate(584, 108);
+    ctx.scale(1 / Math.sqrt(aspect), Math.sqrt(aspect));
+    ctx.translate(-584, -108);
     glow(584, 108, 85, color('#fff8b9', '#c5e8ff99'));
     oval(584, 108, 37, 37, vertical(71, 145, '#ffffeb', color('#ffe994', '#b7ddff')));
     if (dark) {
@@ -1503,6 +1494,7 @@ function paintJungle(ctx, dark) {
             oval(x, y, r, r, '#93bdeb45');
         }
     }
+    ctx.restore();
     function cloud(x, y, scale) {
         place(x, y, 0, scale);
         path('M-131 3 Q-116 -4 -79 -5 Q-74 -21 -56 -17 Q-37 -61 -5 -32 Q6 -26 7 -15 Q28 -24 40 -7 Q85 -8 107 1 Q52 7 -131 3',
@@ -1656,7 +1648,8 @@ function paintJungle(ctx, dark) {
         }
     }
     function hibiscus(x,y,scale,angle,warm) {
-        place(x,y,angle,scale);
+        place(x,y,0,scale / Math.sqrt(aspect),scale * Math.sqrt(aspect));
+        ctx.rotate(angle);
         for(let i=0;i<5;i++) {
             ctx.rotate(tau/5);
             const petal = warm ? vertical(-35,0,'#fff694','#ffab25','#df392b')
@@ -1864,26 +1857,33 @@ function paintTexture(scene, key, width, height, draw) {
 }
 
 function addJungle(scene) {
-    const dark = () => FamilyV2.theme() === 'dark';
-    const key = () => dark() ? 'jungle-night' : 'jungle-day';
-    function prepare() {
-        if (!scene.textures.exists(key())) paintTexture(scene, key(), 800, 600, ctx => paintJungle(ctx, dark()));
-        const backdrop = document.getElementById('backdrop');
-        if (backdrop.dataset.theme === key()) return;
-        const ctx = backdrop.getContext('2d');
-        ctx.filter = 'blur(3px)';
-        ctx.drawImage(scene.textures.get(key()).getSourceImage(), -8, -6, 216, 162);
-        backdrop.dataset.theme = key();
-    }
-    prepare();
-    const jungle = scene.add.image(0, 0, key()).setOrigin(0).setScrollFactor(0).setDepth(-10);
+    const jungle = scene.add.image(0, 0, '__DEFAULT').setOrigin(0).setScrollFactor(0).setDepth(-10);
     function refresh() {
-        if (jungle.texture.key === key()) return;
-        prepare();
-        jungle.setTexture(key());
+        const { width, height } = scene.scale.gameSize;
+        const pixelScale = Math.min(1, 1024 / Math.max(width, height));
+        const w = Math.round(width * pixelScale), h = Math.round(height * pixelScale);
+        const dark = FamilyV2.theme() === 'dark';
+        const texture = scene.textures.exists('jungle') ? scene.textures.get('jungle')
+            : scene.textures.createCanvas('jungle', w, h);
+        if (texture.width !== w || texture.height !== h || texture.dark !== dark) {
+            texture.setSize(w, h);
+            const ctx = texture.getContext();
+            ctx.save();
+            ctx.scale(w / 800, h / 600);
+            paintJungle(ctx, dark);
+            ctx.restore();
+            texture.dark = dark;
+            texture.refresh();
+        }
+        jungle.setTexture('jungle').setDisplaySize(width, height);
     }
+    refresh();
+    scene.scale.on('resize', refresh);
     window.addEventListener('familyv2:appearance', refresh);
-    scene.events.once('shutdown', () => window.removeEventListener('familyv2:appearance', refresh));
+    scene.events.once('shutdown', () => {
+        scene.scale.off('resize', refresh);
+        window.removeEventListener('familyv2:appearance', refresh);
+    });
     if (!scene.textures.exists('mono-idle')) {
         for (const pose of ['idle','blink','run1','run2','jump','fall','land']) {
             paintTexture(scene, 'mono-' + pose, PLAYER.WIDTH, PLAYER.HEIGHT, ctx => paintMonkey(ctx, pose));
@@ -2058,11 +2058,8 @@ class Player {
             this.sprite.setTexture('mono-' + pose);
         }
 
-        // Redondear posición solo cuando está en el suelo para evitar saltos visuales durante el movimiento
-        if (this.isGrounded) {
-            this.sprite.x = Math.round(this.sprite.x);
-            this.sprite.y = Math.round(this.sprite.y);
-        }
+        // Phaser rounds the rendered image only. Writing integer coordinates here
+        // fights Arcade's half-pixel platform contacts on alternate physics ticks.
     }
 }
 
@@ -2107,39 +2104,52 @@ class LevelSelectMenu extends Phaser.Scene {
     create() {
         showControls(false);
         addJungle(this);
-        const { width, height } = this.cameras.main;
-        const cols = 3, rowHeight = 110, firstY = 202;
+        const { width, height } = this.scale.gameSize;
+        const cssWidth = this.game.canvas.clientWidth;
+        const cols = Phaser.Math.Clamp(Math.floor(cssWidth / 166), 2, 6);
+        const scale = width / (cols * 230);
+        const heading = Math.min(1.55, width / 740);
+        const rowHeight = 108 * scale;
+        const titleY = 74 * width / cssWidth + 58 * heading;
+        const firstY = titleY + 78 * heading + rowHeight / 2;
         const rows = Math.ceil(LEVELS.PRESETS.length / cols);
-        const worldHeight = firstY + (rows - 1) * rowHeight + 90;
-        this.cameras.main.setBounds(0, 0, width, worldHeight).setScroll(0, 0);
+        const worldHeight = firstY + rows * rowHeight;
+        this.cameras.main.setBounds(0, 0, width, Math.max(height, worldHeight)).setScroll(0, 0);
+        const resize = () => {
+            if (this.scale.width !== width || this.scale.height !== height || cssWidth !== this.game.canvas.clientWidth) {
+                this.scene.restart();
+            }
+        };
+        this.scale.on('resize', resize);
+        this.events.once('shutdown', () => this.scale.off('resize', resize));
         const fontFamily = FamilyV2.fontFamily;
-        this.add.image(133, 86, 'mono-idle').setScale(1.15);
-        this.add.image(670, 82, ASSETS.TEXTURE_BANANA).setScale(1.6);
-        this.add.text(400, 82, 'Banana Party', {
-            fontFamily, fontSize:'53px', fill:'#ffec78', stroke:'#153e37', strokeThickness:9,
+        this.add.image(width / 2 - 267 * heading, titleY, 'mono-idle').setScale(1.15 * heading);
+        this.add.image(width / 2 + 270 * heading, titleY, ASSETS.TEXTURE_BANANA).setScale(1.6 * heading);
+        this.add.text(width / 2, titleY, 'Banana Party', {
+            fontFamily, fontSize:`${53 * heading}px`, fill:'#ffec78', stroke:'#153e37', strokeThickness:9,
             shadow:{offsetY:5,color:'#0c302e',fill:true,stroke:true}
         }).setOrigin(0.5);
 
         this.levelButtons = LEVELS.PRESETS.map((level, i) => {
-            const x = width / 2 + (i % cols - 1) * 220;
+            const x = width / 2 + (i % cols - (cols - 1) / 2) * 220 * scale;
             const y = firstY + Math.floor(i / cols) * rowHeight;
-            const bg = this.add.graphics();
+            const bg = this.add.graphics().setPosition(x, y).setScale(scale);
             const paint = active => {
                 bg.clear();
-                bg.fillStyle(0x072e31, 0.85).fillRoundedRect(x-99, y-38, 198, 86, 23);
-                bg.fillStyle(active ? 0xffdf73 : 0xfff4cf).fillRoundedRect(x-99, y-43, 198, 84, 23);
-                bg.fillStyle(active ? 0x176353 : 0x0e4644).fillRoundedRect(x-95, y-39, 190, 76, 19);
-                bg.fillStyle(LEVELS.LEVEL_COLORS[i % LEVELS.LEVEL_COLORS.length].grass).fillCircle(x-74,y,8);
+                bg.fillStyle(0x072e31, 0.85).fillRoundedRect(-99, -38, 198, 86, 23);
+                bg.fillStyle(active ? 0xffdf73 : 0xfff4cf).fillRoundedRect(-99, -43, 198, 84, 23);
+                bg.fillStyle(active ? 0x176353 : 0x0e4644).fillRoundedRect(-95, -39, 190, 76, 19);
+                bg.fillStyle(LEVELS.LEVEL_COLORS[i % LEVELS.LEVEL_COLORS.length].grass).fillCircle(-74,0,8);
             };
             paint(false);
-            const text = this.add.text(x+9, y, `Nivel ${i+1}`, {
-                fontFamily, fontSize:'31px', fill:'#fff9d9'
+            const text = this.add.text(x+9 * scale, y, `Nivel ${i+1}`, {
+                fontFamily, fontSize:`${31 * scale}px`, fill:'#fff9d9'
             }).setOrigin(0.5);
-            const zone = this.add.zone(x, y, 200, 90).setInteractive({useHandCursor:true});
+            const zone = this.add.zone(x, y, 200 * scale, 90 * scale).setInteractive({useHandCursor:true});
             zone.on('pointerover', () => paint(true));
             zone.on('pointerout', () => paint(false));
             zone.on('pointerup', pointer => {
-                if (pointer.getDistance() > 12 || Math.abs(pointer.downY + this.cameras.main.scrollY - y) > 45) return;
+                if (pointer.getDistance() > 12 || Math.abs(pointer.downY + this.cameras.main.scrollY - y) > 45 * scale) return;
                 FamilyV2.touch();
                 this.registry.set('selectedLevel', i+1);
                 this.scene.start('BananaPartyGame');
@@ -2148,7 +2158,7 @@ class LevelSelectMenu extends Phaser.Scene {
         });
         const scroll = dy => {
             const camera = this.cameras.main;
-            camera.scrollY = Phaser.Math.Clamp(camera.scrollY + dy, 0, worldHeight - height);
+            camera.scrollY = Phaser.Math.Clamp(camera.scrollY + dy, 0, Math.max(0, worldHeight - height));
         };
         this.input.on('wheel', (pointer, objects, dx, dy) => scroll(dy * 0.5));
         this.input.on('pointermove', pointer => {
@@ -2192,13 +2202,13 @@ class BananaPartyGame extends Phaser.Scene {
             paintTexture(this, PLATFORM.TEXTURE_PLATFORM_PREFIX + (i + 1), width,
                 PLATFORM.GRASS_HEIGHT + PLATFORM.DIRT_HEIGHT, ctx => paintLedge(ctx, width, colors));
         });
-        const width = this.cameras.main.width;
+        const width = WORLD.WIDTH;
         paintTexture(this, ASSETS.TEXTURE_GROUND, width, WORLD.GROUND_HEIGHT, ctx => paintLedge(ctx, width, colors));
     }
 
     createGoal() {
-        const { width } = this.cameras.main;
-        const worldHeight = this.cameras.main.height * WORLD.HEIGHT_MULTIPLIER;
+        const { width } = this.scale.gameSize;
+        const worldHeight = WORLD.HEIGHT;
         const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
         
         // Obtener el preset del nivel actual para usar su goalHeight
@@ -2214,13 +2224,8 @@ class BananaPartyGame extends Phaser.Scene {
         this.goal = this.add.sprite(width / 2, goalY, 'goal');
         this.physics.add.existing(this.goal, true);
         
-        // Configurar cuerpo de colisión más grande para facilitar el contacto
-        this.goal.body.setSize(LEVELS.GOAL_COLLISION_SIZE, LEVELS.GOAL_COLLISION_SIZE);
-        this.goal.body.setOffset(
-            (LEVELS.GOAL_SIZE - LEVELS.GOAL_COLLISION_SIZE) / 2,
-            (LEVELS.GOAL_SIZE - LEVELS.GOAL_COLLISION_SIZE) / 2
-        );
-        
+        this.fitGoal();
+
         this.goal.setDepth(LEVELS.GOAL_DEPTH);
         this.goal.setOrigin(0.5, 0.5);
         this.goal.setScale(1.0);
@@ -2234,6 +2239,13 @@ class BananaPartyGame extends Phaser.Scene {
         console.log(`🎯 Meta creada en Y: ${goalY}, Altura del nivel: ${goalHeight}`);
     }
     
+    fitGoal() {
+        const body = this.goal.body;
+        body.setOffset(0, 0);
+        body.updateFromGameObject();
+        body.setSize(LEVELS.GOAL_COLLISION_SIZE, LEVELS.GOAL_COLLISION_SIZE);
+    }
+
     reachGoal(player, goal) {
         if (window.FamilyV2) FamilyV2.award('level-' + this.currentLevel, 10);
         // Avanzar al siguiente nivel
@@ -2262,8 +2274,8 @@ class BananaPartyGame extends Phaser.Scene {
         // Regenerar sprites con nuevos colores
         this.createSprites();
         
-        const { width, height } = this.cameras.main;
-        const groundY = height * WORLD.HEIGHT_MULTIPLIER - WORLD.GROUND_Y_OFFSET;
+        const { width } = this.scale.gameSize;
+        const groundY = WORLD.HEIGHT - WORLD.GROUND_Y_OFFSET;
 
         // Reposicionar jugador cerca del suelo
         const playerStartY = groundY - WORLD.PLAYER_START_OFFSET;
@@ -2277,6 +2289,7 @@ class BananaPartyGame extends Phaser.Scene {
         
         // Crear nueva meta
         this.createGoal();
+        this.followPlayer(1);
         
         this.uiManager.updateLevel(this.currentLevel);
         this.uiManager.updateBananaCount(this.bananasCollected);
@@ -2291,23 +2304,19 @@ class BananaPartyGame extends Phaser.Scene {
         this.createSprites();
         addJungle(this);
         
-        const { width, height } = this.cameras.main;
-        const worldHeight = height * WORLD.HEIGHT_MULTIPLIER;
+        const { width } = this.scale.gameSize;
+        const worldHeight = WORLD.HEIGHT;
         this.physics.world.setBounds(WORLD.PHYSICS_BOUNDS_X, WORLD.PHYSICS_BOUNDS_Y, width, worldHeight);
-        
-        this.cameras.main.setBounds(0, 0, width, worldHeight);
-        // Deadzone más grande en Y para mantener al jugador en la parte inferior de la pantalla
-        // Esto permite ver las siguientes 3 plataformas arriba
-        this.cameras.main.setDeadzone(CAMERA.DEADZONE_X, CAMERA.DEADZONE_Y);
         
         const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
         this.ground = this.physics.add.staticGroup();
         
-        this.add.rectangle(width / 2, groundY + 25, width, 50, 0x492029).setDepth(PLATFORM.DEPTH - 1);
+        this.soil = this.add.rectangle(width / 2, groundY + 25, width, 50, 0x492029).setDepth(PLATFORM.DEPTH - 1);
         const groundSprite = this.add.image(width / 2, groundY, ASSETS.TEXTURE_GROUND);
         this.physics.add.existing(groundSprite, true);
         groundSprite.setDepth(PLATFORM.DEPTH);
         this.ground.add(groundSprite);
+        this.floor = groundSprite;
         
         const playerStartY = groundY - WORLD.PLAYER_START_OFFSET;
         const playerStartX = width / 2;
@@ -2325,30 +2334,22 @@ class BananaPartyGame extends Phaser.Scene {
         
         this.physics.add.collider(this.player.sprite, this.ground);
         this.player.sprite.body.setCollideWorldBounds(true);
-        this.player.sprite.body.setBoundsRectangle(new Phaser.Geom.Rectangle(0, 0, width, worldHeight));
+
         // Usar overlap con el grupo estático de bananas
         this.physics.add.overlap(this.player.sprite, this.bananas, this.collectBanana, null, this);
         
         this.cursors = this.input.keyboard.createCursorKeys();
+        // A touch selection after Home can leave keyboard events inside the family bar.
+        this.game.canvas.tabIndex = -1;
+        this.game.canvas.focus({preventScroll:true});
         
-        // Configurar cámara para mantener al jugador en la parte inferior de la pantalla
-        // Posicionar cámara inicialmente para que el jugador esté en la parte inferior
-        const cameraY = Math.max(0, playerStartY - height * 0.75);
-        this.cameras.main.setScroll(0, cameraY);
         this.maxHeight = playerStartY;
-        
-        // Configurar seguimiento con deadzone grande en Y para mantener jugador abajo
-        this.cameras.main.startFollow(this.player.sprite, false, CAMERA.FOLLOW_LERP_X, CAMERA.FOLLOW_LERP_Y);
-        
-        // Offset para mantener al jugador en la parte inferior
-        // Offset positivo mueve la cámara hacia abajo relativo al jugador (jugador se ve más arriba)
-        // Offset negativo mueve la cámara hacia arriba relativo al jugador (jugador se ve más abajo)
-        // Queremos offset negativo pequeño para mantener jugador abajo en pantalla
-        this.cameras.main.setFollowOffset(0, -height * 0.2);
-        
-        // Redondear píxeles para evitar desenfoque al moverse
-        this.cameras.main.setRoundPixels(true);
-        
+        this.playWidth = width;
+        this.playHeight = 0;
+        this.resizePlayfield();
+        this.scale.on('resize', this.resizePlayfield, this);
+        this.events.once('shutdown', () => this.scale.off('resize', this.resizePlayfield, this));
+
         // Crear estadísticas de debug solo en localhost
         if (new URLSearchParams(location.search).has('debug')) this.createDebugStats();
     }
@@ -2421,31 +2422,44 @@ class BananaPartyGame extends Phaser.Scene {
         this.debugText.setText(debugInfo);
     }
 
-    // Función auxiliar para configurar el cuerpo de colisión de una plataforma
-    setupPlatformCollision(platformSprite) {
-        platformSprite.setOrigin(0.5, 0.5);
-        
-        // Calcular dimensiones esperadas basadas en las constantes
-        const totalVisualHeight = (PLATFORM.GRASS_HEIGHT + PLATFORM.DIRT_HEIGHT) * PLATFORM.SCALE;
-        const totalVisualWidth = platformSprite.width || (PLATFORM.BASE_WIDTH * PLATFORM.SCALE);
-        const grassVisualHeight = PLATFORM.GRASS_HEIGHT * PLATFORM.SCALE;
-        const collisionWidth = totalVisualWidth * PLATFORM.COLLISION_WIDTH_FACTOR;
-        
-        // Configurar el cuerpo de colisión inmediatamente
-        platformSprite.body.setSize(collisionWidth, grassVisualHeight);
-        platformSprite.body.setOffset(0, -totalVisualHeight / 2);
-        
-        // Asegurar que el cuerpo se actualice después de que el sprite tenga sus dimensiones reales
-        this.time.delayedCall(10, () => {
-            const actualHeight = platformSprite.height;
-            const actualWidth = platformSprite.width;
-            const actualGrassHeight = PLATFORM.GRASS_HEIGHT * PLATFORM.SCALE;
-            const actualCollisionWidth = actualWidth * PLATFORM.COLLISION_WIDTH_FACTOR;
-            
-            platformSprite.body.setSize(actualCollisionWidth, actualGrassHeight);
-            platformSprite.body.setOffset(0, -actualHeight / 2);
-            platformSprite.body.updateFromGameObject();
-        });
+    // Scale horizontal travel, platforms and input together. The jump arc and
+    // level heights stay in world units even during a mid-air rotation.
+    resizePlayfield() {
+        const { width, height } = this.scale.gameSize;
+        if (width === this.playWidth && height === this.playHeight) return;
+        const ratio = width / this.playWidth;
+        const factor = width / WORLD.WIDTH;
+        this.playWidth = width;
+        this.playHeight = height;
+        this.physics.world.setBounds(0, 0, width, WORLD.HEIGHT);
+        const sprite = this.player.sprite;
+        this.player.speed = PLAYER.SPEED * factor;
+        sprite.body.setMaxVelocity(PLAYER.MAX_VELOCITY_X * factor, PLAYER.MAX_VELOCITY_Y);
+        sprite.body.velocity.x *= ratio;
+        sprite.x = Phaser.Math.Clamp(sprite.x * ratio, PLAYER.BODY_WIDTH / 2, width - PLAYER.BODY_WIDTH / 2);
+        sprite.body.updateFromGameObject();
+        this.floor.setX(width / 2).setDisplaySize(width, WORLD.GROUND_HEIGHT);
+        this.floor.body.updateFromGameObject();
+        this.soil.setX(width / 2).setDisplaySize(width, 50);
+        for (const platform of this.platforms) {
+            platform.setX(platform.getData('fraction') * width).setScale(PLATFORM.SCALE * factor, PLATFORM.SCALE);
+            platform.body.updateFromGameObject();
+        }
+        for (const fruit of this.bananas.getChildren()) {
+            fruit.setX(fruit.getData('fraction') * width);
+            this.fitFruit(fruit);
+        }
+        this.goal.setX(width / 2);
+        this.fitGoal();
+        this.cameras.main.setSize(width, height).setBounds(0, 0, width, WORLD.HEIGHT).setRoundPixels(true);
+        this.followPlayer(1);
+    }
+
+    followPlayer(blend) {
+        const camera = this.cameras.main;
+        const target = this.player.sprite.y - camera.height * CAMERA.PLAYER_LINE;
+        const gap = target - camera.scrollY;
+        camera.scrollY = Math.abs(gap) < 1 ? target : camera.scrollY + gap * blend;
     }
 
     // Callback de proceso para collider: solo permite colisión cuando el jugador viene desde arriba
@@ -2487,44 +2501,9 @@ class BananaPartyGame extends Phaser.Scene {
         return playerBody.velocity.y >= 0;
     }
 
-    checkPlayerOnPlatforms() {
-        // Función de estabilización adicional para asegurar que el jugador se mantenga sobre las plataformas
-        // Esto es un respaldo en caso de que haya problemas menores con la física
-        const playerSprite = this.player.sprite;
-        const playerVelocityY = playerSprite.body.velocity.y;
-        
-        // Solo verificar si el jugador está cayendo muy lentamente o estático
-        if (playerVelocityY > 0 && playerVelocityY < 10) {
-            for (const platform of this.platforms) {
-                if (!platform.body) continue;
-                
-                const platformTop = platform.y - (platform.height / 2);
-                const playerBottom = playerSprite.y + (playerSprite.body.height / 2);
-                const playerLeft = playerSprite.x - (playerSprite.body.width / 2);
-                const playerRight = playerSprite.x + (playerSprite.body.width / 2);
-                const platformBodyWidth = platform.body.width || platform.width * PLATFORM.COLLISION_WIDTH_FACTOR;
-                const platformLeft = platform.x - (platformBodyWidth / 2);
-                const platformRight = platform.x + (platformBodyWidth / 2);
-                
-                const isHorizontallyOverPlatform = playerRight > platformLeft && playerLeft < platformRight;
-                const isVeryCloseToPlatformTop = playerBottom >= platformTop - 2 && playerBottom <= platformTop + 5;
-                
-                // Solo ajustar si está muy cerca y horizontalmente sobre la plataforma
-                if (isHorizontallyOverPlatform && isVeryCloseToPlatformTop) {
-                    playerSprite.body.setVelocityY(0);
-                    playerSprite.y = platformTop - (playerSprite.body.height / 2) - 0.5;
-                    playerSprite.body.touching.down = true;
-                    playerSprite.body.blocked.down = true;
-                    this.player.isGrounded = true;
-                    break;
-                }
-            }
-        }
-    }
-
     createInitialPlatforms() {
-        const { width, height } = this.cameras.main;
-        const worldHeight = height * WORLD.HEIGHT_MULTIPLIER;
+        const { width } = this.scale.gameSize;
+        const worldHeight = WORLD.HEIGHT;
         const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
         
         // Obtener el preset del nivel actual
@@ -2550,10 +2529,11 @@ class BananaPartyGame extends Phaser.Scene {
             const platformType = `${PLATFORM.TEXTURE_PLATFORM_PREFIX}${platformData.type + 1}`;
             
             const platformSprite = this.add.sprite(x, y, platformType);
-            platformSprite.setScale(PLATFORM.SCALE);
+            platformSprite.setScale(PLATFORM.SCALE * width / WORLD.WIDTH, PLATFORM.SCALE);
             this.physics.add.existing(platformSprite, true);
             platformSprite.setDepth(PLATFORM.DEPTH);
-            this.setupPlatformCollision(platformSprite);
+            platformSprite.setData('fraction', platformData.x);
+            platformSprite.body.updateFromGameObject();
             platformSprite.setData('isPlatform', true);
             this.platforms.push(platformSprite);
             
@@ -2592,16 +2572,15 @@ class BananaPartyGame extends Phaser.Scene {
         banana.setDepth(BANANA.DEPTH);
         banana.setOrigin(0.5, 0.5);
         
-        // Configurar cuerpo de colisión después de que el sprite tenga dimensiones correctas
-        this.time.delayedCall(10, () => {
-            if (banana && banana.active && banana.body) {
-                banana.body.setSize(
-                    banana.width * BANANA.COLLISION_WIDTH_FACTOR, 
-                    banana.height * BANANA.COLLISION_HEIGHT_FACTOR
-                );
-            }
-        });
-        
+        banana.setData('fraction', x / this.scale.width);
+        this.fitFruit(banana);
+    }
+
+    fitFruit(banana) {
+        banana.body.setOffset(0, 0);
+        banana.body.updateFromGameObject();
+        banana.body.setSize(banana.width * BANANA.COLLISION_WIDTH_FACTOR,
+            banana.height * BANANA.COLLISION_HEIGHT_FACTOR);
     }
 
     collectBanana(player, banana) {
@@ -2618,13 +2597,12 @@ class BananaPartyGame extends Phaser.Scene {
         }
     }
 
-    update() {
+    update(time, delta) {
         // Actualizar jugador
         this.player.update(this.cursors);
         
-        // Verificar continuamente si el jugador está sobre una plataforma (estabilización)
-        this.checkPlayerOnPlatforms();
-        
+        this.followPlayer(1 - Math.exp(-delta / 85));
+
         // Obtener posición del jugador una sola vez
         const playerY = this.player.sprite.y;
         
@@ -2632,7 +2610,7 @@ class BananaPartyGame extends Phaser.Scene {
         if (playerY < this.maxHeight) {
             this.maxHeight = playerY;
             // Calcular altura desde el suelo (groundY es la referencia)
-            const worldHeight = this.cameras.main.height * WORLD.HEIGHT_MULTIPLIER;
+            const worldHeight = WORLD.HEIGHT;
             const groundY = worldHeight - WORLD.GROUND_Y_OFFSET;
             const heightFromGround = groundY - playerY;
             this.uiManager.updateHeight(heightFromGround);
@@ -2650,12 +2628,16 @@ class BananaPartyGame extends Phaser.Scene {
     // Función eliminada: generateNewPlatforms() ya no se usa con niveles predefinidos
 }
 
-// Configuración de Phaser - Pantalla completa
+// One logical canvas matching the visible aspect, independent of device DPR.
+const container = document.getElementById('game-container');
+function viewport() {
+    const aspect = Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight);
+    const width = Math.max(CAMERA.MIN_WIDTH, Math.round(CAMERA.VIEW_HEIGHT * aspect));
+    return { width, height: Math.round(width / aspect) };
+}
 const config = {
-    // Canvas is reliable on old Android GPUs; no effects require WebGL.
     type: Phaser.CANVAS,
-    width: 800,
-    height: 600,
+    ...viewport(),
     parent: 'game-container',
     audio: { noAudio: true },
     physics: {
@@ -2666,12 +2648,7 @@ const config = {
         }
     },
     scene: [LevelSelectMenu, BananaPartyGame], // Menú primero, luego el juego
-    scale: {
-        mode: Phaser.Scale.FIT,
-        autoCenter: GAME.SCALE_AUTO_CENTER,
-        width: 800,
-        height: 600
-    },
+    scale: { mode: Phaser.Scale.NONE },
     render: {
         antialias: true, // Suavizar el escalado de las ilustraciones en Canvas.
         pixelArt: false,
@@ -2688,6 +2665,16 @@ if (!window.LearningGate || !window.Phaser) {
     let familyPaused = false;
     let gatePaused = false;
     const game = new Phaser.Game(config);
+    const observer = new ResizeObserver(() => {
+        if (!game.isBooted || !container.clientWidth || !container.clientHeight) return;
+        const { width, height } = viewport();
+        if (width !== game.scale.width || height !== game.scale.height) {
+            resetInput();
+            game.scale.resize(width, height);
+        } else game.scale.refresh();
+    });
+    observer.observe(container);
+    game.events.once('destroy', () => observer.disconnect());
     FamilyV2.fontReady.then(() => {
         const menu = game.scene.getScene('LevelSelectMenu');
         if (menu && menu.scene.isActive()) menu.scene.restart();

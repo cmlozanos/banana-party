@@ -1,6 +1,7 @@
-// Paint a static 800 × 600 backdrop. Repaint only when the appearance changes.
+// Compose in 800 × 600 coordinates. Counter-scale round details on tall or wide screens.
 export function paintJungle(ctx, dark) {
     const color = (day, night) => dark ? night : day;
+    const aspect = ctx.canvas.width / ctx.canvas.height / (800 / 600);
     const tau = Math.PI * 2;
     // Local seed keeps the landscape stable and never consumes gameplay randomness.
     let seed = 8317;
@@ -61,6 +62,10 @@ export function paintJungle(ctx, dark) {
             else oval(x, y, .4 + random(), .85, '#d5f8ffad');
         }
     }
+    ctx.save();
+    ctx.translate(584, 108);
+    ctx.scale(1 / Math.sqrt(aspect), Math.sqrt(aspect));
+    ctx.translate(-584, -108);
     glow(584, 108, 85, color('#fff8b9', '#c5e8ff99'));
     oval(584, 108, 37, 37, vertical(71, 145, '#ffffeb', color('#ffe994', '#b7ddff')));
     if (dark) {
@@ -68,6 +73,7 @@ export function paintJungle(ctx, dark) {
             oval(x, y, r, r, '#93bdeb45');
         }
     }
+    ctx.restore();
     function cloud(x, y, scale) {
         place(x, y, 0, scale);
         path('M-131 3 Q-116 -4 -79 -5 Q-74 -21 -56 -17 Q-37 -61 -5 -32 Q6 -26 7 -15 Q28 -24 40 -7 Q85 -8 107 1 Q52 7 -131 3',
@@ -221,7 +227,8 @@ export function paintJungle(ctx, dark) {
         }
     }
     function hibiscus(x,y,scale,angle,warm) {
-        place(x,y,angle,scale);
+        place(x,y,0,scale / Math.sqrt(aspect),scale * Math.sqrt(aspect));
+        ctx.rotate(angle);
         for(let i=0;i<5;i++) {
             ctx.rotate(tau/5);
             const petal = warm ? vertical(-35,0,'#fff694','#ffab25','#df392b')

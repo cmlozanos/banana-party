@@ -86,33 +86,18 @@ canvas { display: block; touch-action: none; }
     }
 }
 
-/* The family bar sits outside the logical 800×600 playfield. */
 .family-toolbar { position:fixed; top:8px; right:8px; z-index:5; }
 html.family-v2 body { background:var(--family-page); color:var(--family-ink); }
-html.family-v2 #game-container { height:calc(var(--family-height,100vh) - 64px); margin-top:64px; }
 html.family-v2 #touch-controls button { border:0; }
 html.family-v2 #touch-controls button:focus-visible { outline:3px solid #b08025; outline-offset:3px; }
 
-/* Match native letterbox areas to the scene rather than leaving daytime blue at night. */
-html[data-family-theme="dark"] body { background: #111f37; }
-
-/* The outer canopy fills the letterbox without stretching the playable canvas. */
-#backdrop {
+html.family-v2 #game-container {
     position: fixed;
     inset: 0;
-    width: 100%;
-    height: 100%;
-    pointer-events: none;
-    object-fit: cover;
-    opacity: .48;
+    width: var(--family-width, 100vw);
+    height: var(--family-height, 100vh);
 }
-html.family-v2 body { background: #062f32; }
-html.family-v2 #game-container {
-    position: relative;
-    z-index: 1;
-    background: transparent;
-}
-#game-container canvas { box-shadow: 0 0 34px #05232399; }
+#game-container canvas { width: 100% !important; height: 100% !important; }
 #mission {
     position: fixed;
     z-index: 3;

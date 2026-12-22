@@ -1,8 +1,8 @@
 # Banana Party 2.0.0
 
-## Selva · jungle1
+## Selva · jungle2
 
-- Phaser 3.70 Canvas, sin nuevos paquetes. `src/jungle.js` pinta una textura por tema de 800 × 600, reutilizada en selector y nivel. El fondo exterior reducido no cambia la escala ni los contactos del juego.
+- Phaser 3.70 Canvas, sin nuevos paquetes. El lienzo ocupa el área visible sin bandas ni franja superior. El selector adapta sus columnas al ancho. La textura de selva se repinta al cambiar de tamaño o tema, con un máximo de 1024 píxeles por eje.
 - `src/monkey.js` dibuja siete poses originales; `src/art.js` prepara texturas de plataformas, plátanos y meta. Se conservan el cuerpo de 70 × 90, los saltos, los 50 niveles y sus posiciones. El movimiento reducido evita los adornos y mantiene la distinción entre subida y caída.
 - La barra superior muestra nivel, altura en metros (una sola conversión) y plátanos. Pistas e Inicio vuelven al selector. El contador de plátanos se conserva al volver al menú de la misma sesión de juego; no equivale a los puntos de logro.
 - `make build check test` reconstruye y comprueba el paquete, simula una ruta con física real hasta nivel 2, comprueba el contador, las poses aéreas, la reentrada y la selección del nivel 50 sin red. No implica completar todos los niveles ni medir una tablet física.
@@ -56,13 +56,13 @@ en `vendor/LICENSE-Phaser.txt`. Los recursos gráficos del juego siguen siendo p
 - Retos del sistema compartido al entrar y cada 10 minutos de reloj real; se
   pausa el motor completo y se limpian teclas y dedos antes de reanudar.
 - Botones táctiles independientes ← → ↑, teclado conservado y selector de
-  niveles desplazable con el dedo. El botón ▦ vuelve al selector, ⌂ sale al portal.
-- Canvas 2D evita requisitos de WebGL de GPUs antiguas; el cielo es un color de
-  cámara, no una textura de miles de píxeles de altura.
-- La simulación mantiene un mundo lógico de 800×600 y escala con FIT. Las 50
-  pistas, constantes y físicas no cambian: alturas y alcance son iguales a la
-  versión original a 800×600. Al rotar se escala la imagen, no se alteran los
-  obstáculos ni la partida. Puede haber bandas libres en pantallas verticales.
+  niveles desplazable con el dedo. Pistas e Inicio vuelven al selector; el catálogo está en Adultos.
+- La cámara muestra al menos 960 unidades verticales frente a 600. El mundo conserva
+  6000 unidades de alto. Al girar, la velocidad horizontal, las coordenadas y el ancho
+  de las plataformas cambian en la misma proporción; ni el salto ni los logros se reinician.
+- El redondeo queda en el render: el contacto puede quedar a medio píxel. Sin rebote
+  residual se comprueba la estabilidad del mono y la cámara durante 90 fotogramas
+  después de aterrizar, además de los dos bordes con entrada táctil.
 - PWA instalable y arranque sin red tras la primera carga completa. El service
   worker borra únicamente cachés con prefijo `banana-party-`. Sonido apagado
   (este juego no utiliza pistas de audio).

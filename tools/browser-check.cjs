@@ -7,9 +7,9 @@ const { checkTouchUI } = require('./touch-check.cjs');
 const root = path.resolve(__dirname, '..');
 async function startLevel(page) {
     await page.waitForFunction(() => __capturedGame.scene.isActive('LevelSelectMenu'));
-    const scene = await page.evaluate(() => { const z=__capturedGame.scene.getScene('LevelSelectMenu').levelButtons[0].zone; return {x:z.x,y:z.y}; });
+    const scene = await page.evaluate(() => { const z=__capturedGame.scene.getScene('LevelSelectMenu').levelButtons[0].zone; return {x:z.x/__capturedGame.scale.width,y:z.y/__capturedGame.scale.height}; });
     const canvasBox = await page.locator('#game-container canvas').boundingBox();
-    await page.touchscreen.tap(canvasBox.x+scene.x*canvasBox.width/800,canvasBox.y+scene.y*canvasBox.height/600);
+    await page.touchscreen.tap(canvasBox.x+scene.x*canvasBox.width,canvasBox.y+scene.y*canvasBox.height);
     await page.waitForFunction(() => __capturedGame.scene.isActive('BananaPartyGame'));
     await page.locator('#touch-controls').waitFor({state:'visible'});
 }
@@ -30,6 +30,13 @@ async function checkHome(page) {
 async function checkControlsLayout(page, stage) {
     const viewport = page.viewportSize(), size = viewport.height <= 440 ? 54 : 64;
     const label = viewport.width+'x'+viewport.height+' '+stage;
+    await page.waitForFunction(() => {
+        const game = __capturedGame, scene = game.scene.getScene('BananaPartyGame');
+        const rect = game.canvas.getBoundingClientRect();
+        return rect.width === innerWidth && rect.height === innerHeight &&
+            Math.abs(scene.playWidth / scene.playHeight - innerWidth / innerHeight) < 0.005 &&
+            scene.cameras.main.worldView.height >= 959 && scene.floor.body.width === scene.playWidth;
+    }, null, {timeout:4000});
     const controls = page.locator('#touch-controls button');
     assert.equal(await controls.count(), 3, label+' retains all controls');
     const boxes = [];
@@ -52,6 +59,53 @@ async function checkControlsLayout(page, stage) {
         assert(a.x+a.width <= b.x || b.x+b.width <= a.x || a.y+a.height <= b.y || b.y+b.height <= a.y, label+' controls and home link must not overlap');
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), label+' no document overflow');
+}
+async function checkLanding(page) {
+    await page.waitForFunction(() => __capturedGame.scene.getScene('BananaPartyGame').player.isGrounded);
+    await page.tap('[data-control=jump]');
+    await page.waitForFunction(() => {
+        const s = __capturedGame.scene.getScene('BananaPartyGame');
+        return s.player.isGrounded && s.player.sprite.y < 5600;
+    }, null, {timeout:4500});
+    await page.waitForTimeout(800);
+    const heights = await page.evaluate(async () => {
+        const s = __capturedGame.scene.getScene('BananaPartyGame');
+        const rows = new Set();
+        for (let i=0; i<90; i++) {
+            await new Promise(requestAnimationFrame);
+            const sprite = s.player.sprite;
+            rows.add([sprite.y, sprite.body.velocity.y, s.cameras.main.scrollY].join(':'));
+        }
+        return [...rows];
+    });
+    assert.equal(heights.length, 1, 'no oscillation after landing: '+heights);
+    assert.equal(Number(heights[0].split(':')[1]), 0, 'no residual bounce');
+    const count = await page.textContent('#fruit');
+    const viewport = page.viewportSize();
+    await page.setViewportSize({width:viewport.height,height:viewport.width});
+    await checkControlsLayout(page, 'on a platform');
+    await page.waitForTimeout(250);
+    assert.equal(await page.evaluate(() => __capturedGame.scene.getScene('BananaPartyGame').player.sprite.y), Number(heights[0].split(':')[0]));
+    assert.equal(await page.textContent('#fruit'), count);
+    await page.setViewportSize(viewport);
+    await checkControlsLayout(page, 'restored on platform');
+    await checkHome(page);
+    if (viewport.width === 1280) {
+        assert(await page.evaluate(() => document.activeElement === __capturedGame.canvas));
+        const client = await page.context().newCDPSession(page);
+        for (const direction of ['right', 'left']) {
+            const r = await page.locator(`[data-control=${direction}]`).boundingBox();
+            await client.send('Input.dispatchTouchEvent', {type:'touchStart',touchPoints:[{x:r.x+32,y:r.y+32,id:1}]});
+            await page.waitForFunction(side => {
+                const s = __capturedGame.scene.getScene('BananaPartyGame');
+                const body = s.player.sprite.body;
+                return side === 'left' ? body.left <= 1 : body.right >= s.playWidth - 1;
+            }, direction, {timeout:5000});
+            await client.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
+            console.log('Reached edge:', direction);
+        }
+        await client.detach();
+    }
 }
 async function solve(page) {
     const prompt = page.locator('#gate-prompt');
@@ -192,21 +246,22 @@ async function solve(page) {
             await startLevel(page);
             await checkHome(page);
             await checkControlsLayout(page, 'offline reload');
+            await checkLanding(page);
             await page.tap('#levels');
             await page.waitForSelector('#mission', {state:'hidden'});
             await page.mouse.move(viewport.width/2, viewport.height/2);
-            await page.mouse.wheel(0, 5000);
+            await page.mouse.wheel(0, 15000);
             await page.waitForFunction(() => {
                 const menu = __capturedGame.scene.getScene('LevelSelectMenu');
-                return menu.levelButtons[49].zone.y - menu.cameras.main.scrollY < 560;
+                return menu.levelButtons[49].zone.y - menu.cameras.main.scrollY < menu.cameras.main.height - 40;
             });
             const last = await page.evaluate(() => {
                 const menu = __capturedGame.scene.getScene('LevelSelectMenu');
                 const zone = menu.levelButtons[49].zone;
-                return {x:zone.x,y:zone.y-menu.cameras.main.scrollY};
+                return {x:zone.x/menu.scale.width,y:(zone.y-menu.cameras.main.scrollY)/menu.scale.height};
             });
             const area = await page.locator('#game-container canvas').boundingBox();
-            await page.touchscreen.tap(area.x+last.x*area.width/800, area.y+last.y*area.height/600);
+            await page.touchscreen.tap(area.x+last.x*area.width, area.y+last.y*area.height);
             await page.waitForSelector('#mission');
             assert.equal(await page.textContent('#stage'), 'Nivel 50');
             assert.deepEqual(errors,[]);
