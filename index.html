@@ -8,13 +8,39 @@
     <meta name="theme-color" content="#87ceeb">
     <link rel="manifest" href="manifest.webmanifest">
     <link rel="icon" href="icon.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="style.css?v=2.0.0-jungle2">
+    <link rel="stylesheet" href="style.css?v=2.0.0-expedition1">
     <link rel="stylesheet" href="family-v2/family.css?v=2.0.0">
     <script defer src="family-v2/family.js?v=2.0.0" data-game="banana-party"></script>
 </head>
 <body data-game="banana-party">
     <div id="game-container"></div>
     
+    <section id="expedition" hidden aria-label="Elige tu aventura">
+      <button id="back-modes" type="button" hidden>‹ Modos</button>
+      <div id="modes" hidden></div>
+      <div id="options" hidden>
+        <h1 id="mission-name"></h1>
+        <div id="world-picker">
+          <button data-shift="-1" aria-label="Mundo anterior">‹</button>
+          <strong id="world-name" aria-live="polite"></strong>
+          <button data-shift="1" aria-label="Mundo siguiente">›</button>
+        </div>
+        <label id="difficulty-row">Dificultad
+          <select id="difficulty"><option value="0">Aprendiz</option><option value="1">Explorador</option><option value="2">Aventurero</option></select>
+        </label>
+        <div class="start-row"><button id="pick-level">Elegir nivel</button><button id="play-mission">Jugar</button></div>
+      </div>
+      <span id="medals" aria-label="Medallas"></span>
+    </section>
+    <section id="lesson" hidden aria-label="Misión">
+      <button id="leave-lesson">Pistas</button>
+      <div id="task" aria-live="polite"><small id="lesson-stage"></small><strong id="question"></strong><span id="progress"></span></div>
+      <div id="pads"></div>
+      <span id="bunch" aria-hidden="true" hidden></span>
+      <div id="basket" hidden><button id="remove-count" aria-label="Quitar una banana">−1</button><button id="check-count">Comprobar</button></div>
+      <div id="result"><div id="feedback" role="status"></div><button id="recall">Ver serie</button><button id="continue-lesson">Siguiente misión</button></div>
+      <small id="credit">Pictogramas: Sergio Palao · ARASAAC · Gobierno de Aragón · CC BY-NC-SA 4.0</small>
+    </section>
     <div id="mission" hidden>
       <span id="stage"></span>
       <span id="altitude" aria-label="Altura"></span>
@@ -32,7 +58,7 @@
     <script defer src="vendor/phaser.min.js?v=3.70.0" onerror="document.getElementById('load-error').hidden=false"></script>
     
     <!-- Código del juego -->
-    <script defer src="game.bundle.js?v=2.0.0-jungle2" onerror="document.getElementById('load-error').hidden=false"></script>
+    <script defer src="game.bundle.js?v=2.0.0-expedition1" onerror="document.getElementById('load-error').hidden=false"></script>
     <script defer src="pwa.js?v=20260928-1"></script>
 </body>
 </html>

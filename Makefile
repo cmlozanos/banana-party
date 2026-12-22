@@ -27,6 +27,7 @@ build:
 
 check:
 	node tools/check.cjs
+	node tools/lessons-check.cjs
 
 # Browser checks include 64px bottom clearance, rotation/offline layout and native hold/release input.
 # CHROME95_PATH selects the legacy engine; SCREENSHOT_DIR saves the four viewport screenshots.

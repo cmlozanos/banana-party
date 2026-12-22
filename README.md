@@ -1,10 +1,21 @@
 # Banana Party 2.0.0
 
-## Selva · jungle2
+## Expediciones · expedition1
 
-- Phaser 3.70 Canvas, sin nuevos paquetes. El lienzo ocupa el área visible sin bandas ni franja superior. El selector adapta sus columnas al ancho. La textura de selva se repinta al cambiar de tamaño o tema, con un máximo de 1024 píxeles por eje.
+Elige una de nueve modalidades. Con las flechas cambia el mundo inicial y pulsa Jugar o Elegir nivel (1–50). **Inicio** vuelve a Modos y **Pistas** a la selección de niveles. Los ocho mundos son Isla del tesoro, Valle perdido, Castillo encantado, Aventura espacial, Expedición al desierto, Montaña helada, Tierra de lava y Ciudad de robots. Avanzan en ciclo y responden a Día/Noche.
+
+- **Aventura clásica** mantiene el salto libre, las flechas y los 50 recorridos originales. La dificultad escolar no altera su física.
+- En las actividades educativas, toca la plataforma para que el mono salte. **Atrapa las letras** empieza con vocales en los primeros cinco niveles de Aprendiz y después forma palabras. **Sílabas** usa divisiones explícitas de 94 palabras. **Aprendo a leer** muestra tres pictogramas y cambia palabra e imágenes al fallar. Banco de 100 palabras, hasta 3/4/5 letras en lectura y letras según dificultad. [Pictogramas](READING_ASSETS.md): Sergio Palao, ARASAAC, Gobierno de Aragón, CC BY-NC-SA 4.0.
+- **Saltos matemáticos** combina sumas y restas sin negativos. **Aprende a contar**: recoge bananas, quita las que sobren con −1 y pulsa Comprobar. Los máximos son 5, 10 y 20 para Aprendiz, Explorador y Aventurero. **Colores y formas** combina ambos atributos. En **Memoria**, mira la serie, pulsa ¡Listo! y repítela; Ver serie permite consultarla de nuevo.
+- **Gran aventura** alterna las siete actividades durante 50 misiones. No hay tiempo límite ni pérdida de puntos por errores. Cada misión educativa completada da una medalla y 10 puntos una vez por modalidad, dificultad y nivel durante la partida. Las medallas y elecciones son de la sesión de página; los retos de entrada y diez minutos, preferencias y puntos familiares siguen su propio contrato. No se guardan respuestas.
+
+`make check` incluye el generador de actividades (`tools/lessons-check.cjs`). `make test` comprueba también la campaña, reintentos, medallas, cesta y navegación con el paquete offline. No implica completar todas las combinaciones en hardware físico.
+
+## Base de plataformas · jungle2
+
+- Phaser 3.70 Canvas, sin nuevos paquetes. El lienzo ocupa el área visible sin bandas ni franja superior. El selector adapta sus columnas al ancho. La textura de fondo se repinta al cambiar de tamaño, mundo o tema, con un máximo de 1024 píxeles por eje.
 - `src/monkey.js` dibuja siete poses originales; `src/art.js` prepara texturas de plataformas, plátanos y meta. Se conservan el cuerpo de 70 × 90, los saltos, los 50 niveles y sus posiciones. El movimiento reducido evita los adornos y mantiene la distinción entre subida y caída.
-- La barra superior muestra nivel, altura en metros (una sola conversión) y plátanos. Pistas e Inicio vuelven al selector. El contador de plátanos se conserva al volver al menú de la misma sesión de juego; no equivale a los puntos de logro.
+- La barra superior muestra nivel, altura en metros (una sola conversión) y plátanos. Pistas vuelve a niveles e Inicio a modos. El contador de plátanos se conserva al volver al menú de la misma sesión de juego; no equivale a los puntos de logro.
 - `make build check test` reconstruye y comprueba el paquete, simula una ruta con física real hasta nivel 2, comprueba el contador, las poses aéreas, la reentrada y la selección del nivel 50 sin red. No implica completar todos los niveles ni medir una tablet física.
 
 ## Cambios de esta versión
@@ -56,7 +67,7 @@ en `vendor/LICENSE-Phaser.txt`. Los recursos gráficos del juego siguen siendo p
 - Retos del sistema compartido al entrar y cada 10 minutos de reloj real; se
   pausa el motor completo y se limpian teclas y dedos antes de reanudar.
 - Botones táctiles independientes ← → ↑, teclado conservado y selector de
-  niveles desplazable con el dedo. Pistas e Inicio vuelven al selector; el catálogo está en Adultos.
+  niveles desplazable con el dedo. Pistas vuelve a niveles e Inicio a modos; el catálogo está en Adultos.
 - La cámara muestra al menos 960 unidades verticales frente a 600. El mundo conserva
   6000 unidades de alto. Al girar, la velocidad horizontal, las coordenadas y el ancho
   de las plataformas cambian en la misma proporción; ni el salto ni los logros se reinician.

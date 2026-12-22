@@ -2,6 +2,8 @@ import { LEVELS, ASSETS } from './constants.js';
 import { showControls } from './controls.js';
 import { addJungle } from './art.js';
 
+import { setupExpedition, launchMission } from './expedition.js';
+
 export class LevelSelectMenu extends Phaser.Scene {
     constructor() {
         super({ key: 'LevelSelectMenu' });
@@ -9,14 +11,17 @@ export class LevelSelectMenu extends Phaser.Scene {
 
     create() {
         showControls(false);
+        if (!this.registry.has('world')) this.registry.set('world', 0);
         addJungle(this);
+        const levels = setupExpedition(this);
+        if (this.registry.get('page') === 'options') return;
         const { width, height } = this.scale.gameSize;
         const cssWidth = this.game.canvas.clientWidth;
         const cols = Phaser.Math.Clamp(Math.floor(cssWidth / 166), 2, 6);
         const scale = width / (cols * 230);
         const heading = Math.min(1.55, width / 740);
         const rowHeight = 108 * scale;
-        const titleY = 74 * width / cssWidth + 58 * heading;
+        const titleY = (levels ? 74 : 62) * width / cssWidth + 58 * heading;
         const firstY = titleY + 78 * heading + rowHeight / 2;
         const rows = Math.ceil(LEVELS.PRESETS.length / cols);
         const worldHeight = firstY + rows * rowHeight;
@@ -36,6 +41,7 @@ export class LevelSelectMenu extends Phaser.Scene {
             shadow:{offsetY:5,color:'#0c302e',fill:true,stroke:true}
         }).setOrigin(0.5);
 
+        if (!levels) return;
         this.levelButtons = LEVELS.PRESETS.map((level, i) => {
             const x = width / 2 + (i % cols - (cols - 1) / 2) * 220 * scale;
             const y = firstY + Math.floor(i / cols) * rowHeight;
@@ -56,9 +62,7 @@ export class LevelSelectMenu extends Phaser.Scene {
             zone.on('pointerout', () => paint(false));
             zone.on('pointerup', pointer => {
                 if (pointer.getDistance() > 12 || Math.abs(pointer.downY + this.cameras.main.scrollY - y) > 45 * scale) return;
-                FamilyV2.touch();
-                this.registry.set('selectedLevel', i+1);
-                this.scene.start('BananaPartyGame');
+                launchMission(this, i+1);
             });
             return {bg, text, zone};
         });

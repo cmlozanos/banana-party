@@ -4,6 +4,7 @@
  */
 
 import { addJungle, paintLedge, paintTexture } from './art.js';
+import { LessonGame, advanceWorld, expedition } from './expedition.js';
 import { Player } from './player.js';
 import { UIManager } from './ui.js';
 import { LevelSelectMenu } from './menu.js';
@@ -89,9 +90,11 @@ class BananaPartyGame extends Phaser.Scene {
     }
 
     reachGoal(player, goal) {
+        expedition.medals.add('classic-' + this.currentLevel);
         if (window.FamilyV2) FamilyV2.award('level-' + this.currentLevel, 10);
         // Avanzar al siguiente nivel
         this.currentLevel++;
+        advanceWorld(this);
         
         // Si se completa el último nivel, volver al menú
         if (this.currentLevel > LEVELS.PRESETS.length) {
@@ -489,7 +492,7 @@ const config = {
             debug: GAME.PHYSICS_DEBUG
         }
     },
-    scene: [LevelSelectMenu, BananaPartyGame], // Menú primero, luego el juego
+    scene: [LevelSelectMenu, BananaPartyGame, LessonGame], // Menú primero, luego el juego
     scale: { mode: Phaser.Scale.NONE },
     render: {
         antialias: true, // Suavizar el escalado de las ilustraciones en Canvas.
@@ -538,8 +541,10 @@ if (!window.LearningGate || !window.Phaser) {
     FamilyV2.register({
         home() {
             resetInput();
-            const level = game.scene.getScene('BananaPartyGame');
-            if (level && level.scene.isActive()) level.scene.start('LevelSelectMenu');
+            game.registry.set('page', 'modes');
+            const scene = game.scene.getScenes(true)[0];
+            if (scene instanceof LevelSelectMenu) scene.scene.restart();
+            else if (scene) scene.scene.start('LevelSelectMenu');
         },
         pause() { if (!familyPaused && !gatePaused) previouslyPaused = game.isPaused; familyPaused = true; syncPause(); },
         resume() { familyPaused = false; syncPause(); }

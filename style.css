@@ -145,3 +145,145 @@ html.family-v2 #game-container {
 @media (max-width: 540px) {
     #mission { top: 66px; left: 50%; transform: translateX(-50%); }
 }
+
+/* Expedition panels leave the world visible and the family toolbar reachable. */
+#expedition, #lesson {
+    position: fixed; inset: 0; height: var(--family-height, 100vh);
+    color: #fff7d5; pointer-events: none;
+}
+#expedition button, #lesson button, #expedition select {
+    pointer-events: auto; touch-action: manipulation; cursor: pointer;
+    background: #0b4249; color: #fff7d5; border: 2px solid #ffedbc;
+    font-size: clamp(16px, 2.1vw, 22px); min-width: 46px; min-height: 46px;
+    border-radius: 16px; padding: 3px 15px; line-height: 1.55;
+    box-shadow: 0 4px #092e36;
+}
+#expedition button:active, #lesson button:active { transform: translateY(3px); box-shadow: none; }
+#expedition :focus-visible, #lesson :focus-visible { outline: 4px solid #ffad23; outline-offset: 2px; }
+#back-modes, #leave-lesson, #medals { position: absolute; top: 9px; left: 9px; }
+#medals { background: #0b4249; padding: 5px 14px; border-radius: 15px; font-size: 20px; }
+#modes {
+    position: absolute; top: calc(69px + min(19vw,20vh)); bottom: 8px;
+    width: min(94%, 925px); left: 50%; transform: translateX(-50%);
+    display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); align-content: start;
+    gap: clamp(8px,1.5vh,17px); padding: 6px 6px 14px;
+    pointer-events: auto; overflow-y: auto; overscroll-behavior: contain;
+}
+#expedition #modes button {
+    display: flex; align-items: center; text-align: left; gap: .55em; padding: 8px;
+    min-height: clamp(64px,13vh,116px); background: linear-gradient(145deg,#165e61,#0d3445);
+}
+#modes button > span:first-child {
+    flex: none; display: grid; place-items: center; background: #fff2ca; color:#763e18;
+    width: clamp(42px,5.3vw,65px); aspect-ratio: 1; border-radius: 30%; font-size: 1.13em;
+}
+#expedition #modes [data-mode=tour], #expedition #play-mission, #lesson #continue-lesson {
+    background: linear-gradient(#ffeb8e,#ffb22e); color:#43261a;
+}
+#options {
+    position: absolute; inset: auto 0 5%; margin: auto; width: min(92%, 530px);
+    background: #082f40f5; border: 2px solid #ffdc88; border-radius: 26px;
+    text-align: center; padding: 14px; max-height: calc(100% - 85px); overflow-y: auto; pointer-events: auto;
+}
+#mission-name { font-size: clamp(20px,3vw,30px); color:#ffdf69; font-weight:400; }
+#world-picker, #difficulty-row, .start-row { display:flex; align-items:center; gap: 10px; justify-content:center; margin: 10px 0; }
+#world-name { flex:1; font-weight:400; font-size:clamp(17px,2.3vw,24px); }
+#world-picker button { font: 30px/1 sans-serif; padding:0; }
+.start-row button { flex:1; }
+#expedition select { padding: 2px 6px; font-size: 16px; }
+#task, #result {
+    position: absolute; left:50%; transform:translateX(-50%); text-align:center;
+    padding: 6px 16px; border-radius: 20px; background: #072f42ef; max-width:95%; width:max-content;
+}
+#task { top: 13%; }
+#task small { display:block; font-size:clamp(13px,1.8vw,18px); color:#c1f5e5; }
+#question { font-weight:400; font-size:clamp(25px,5vh,46px); line-height:1.7; }
+#question img { vertical-align:middle; margin-right:.5em; width:1.75em; background:white; border-radius:12px; }
+#progress { color:#ffdf69; margin-left: 14px; font-size:clamp(19px,3vh,30px); }
+#pads {
+    position:absolute; top:49%; left:5%; width:90%; display:flex; justify-content:space-around; align-items:center;
+}
+#lesson #pads button {
+    width:min(28%, 215px); height:clamp(58px,15vh,140px); padding:3px;
+    font-size:clamp(27px,min(6vw,8vh),60px); color:#173545; background:#fff9dc;
+    border:3px solid #5a3826; border-bottom: 9px solid #8aca47; box-shadow:0 8px #603926;
+    display:grid; place-items:center; line-height:1.3;
+}
+#pads img { height:clamp(38px,11vh,110px); max-width:100%; object-fit:contain; }
+#lesson #pads button.clue { outline:6px solid #ffd538; background:#fff4a3; }
+.figure { width:clamp(38px,min(13vw,10vh),96px); aspect-ratio:1; box-shadow:inset 0 -6px #0002; }
+.círculo,.óvalo { border-radius:50%; }
+.óvalo { transform:scaleY(.63); }
+.triángulo { clip-path:polygon(50% 0,100% 100%,0 100%); }
+.rombo { transform:rotate(45deg) scale(.75); }
+#result { top: 68%; left: 24%; max-width: 44%; font-size:clamp(14px,2vw,21px); }
+#feedback { line-height:1.5; overflow-wrap:anywhere; }
+#lesson[data-state=complete] #result, #lesson[data-state=preview] #result {
+    left:50%; top:49%; transform:translate(-50%,-50%); max-width:95%;
+}
+#lesson[data-state=jump] #result { visibility:hidden; }
+#lesson #pads button { pointer-events:auto; }
+#lesson #pads .figure { display:block; }
+#modes button > span:last-child { min-width:0; overflow-wrap:anywhere; }
+
+#task { max-width:96%; }
+
+#lesson[data-state=play] #result { background:none; box-shadow:none; padding:0; }
+#lesson[data-state=play] #feedback:not(:empty) { padding:4px 10px; background:#072f42ed; border-radius:14px; }
+#lesson[data-state=play] #recall { margin:0; }
+#lesson-stage { line-height:1.5; }
+#feedback:empty { display:none; }
+#result button { margin:6px; }
+#credit { position:absolute; bottom:0; width:100%; text-align:center; background:#052d39e0; color:white; font-size:11px; }
+@media (max-width:740px) {
+    #modes { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #expedition #modes button { font-size:16px; line-height:1.4; }
+    #modes button > span:first-child { width:34px; }
+    #expedition #back-modes, #lesson #leave-lesson { padding:2px 7px; font-size:15px; }
+}
+@media (max-height:510px) {
+    #options { bottom: 5px; padding: 6px 12px; max-height:calc(100% - 66px); }
+    #world-picker, #difficulty-row, .start-row { margin: 5px 0; }
+    #task { top: 64px; padding:1px 12px; }
+    #task small { display:none; }
+    #question { font-size:23px; }
+    #result { top:69%; padding:1px 9px; }
+    #result button { margin:1px; }
+}
+
+@media(max-width: 470px) {
+    #expedition #modes button { flex-direction:column; justify-content:center; text-align:center; }
+    #modes button:last-child { grid-column:1/-1; }
+    #lesson #pads button { width:31%; }
+    #lesson #leave-lesson { font-size:14px; }
+    #task { top:max(70px,13%); }
+    #progress { margin-left:6px; }
+    #lesson-stage { font-size:14px; }
+}
+@media(max-height: 510px) {
+    #lesson[data-state=complete] #result, #lesson[data-state=preview] #result { top:52%; }
+    #lesson #result button { min-height:44px; }
+    #lesson #feedback { font-size:14px; }
+}
+#basket { position:absolute; top:34%; display:flex; width:100%; gap:12px; justify-content:center; }
+#lesson #basket button:disabled { background:#526770; color:#ddd; }
+@media (max-height:510px) {
+    #basket { top: auto; bottom: 10px; right: 8px; width:auto; }
+    #lesson #basket button { font-size:15px; padding:2px 7px; }
+    #lesson #task { top:64px; }
+}
+
+#bunch:not(:empty) {
+    position:absolute; top:69%; right:2%; width:35%; background:#082f40ed;
+    font-size:clamp(14px,2.2vw,23px); line-height:1.35; border-radius:12px;
+    padding:5px; text-align:center; overflow-wrap:anywhere;
+}
+#lesson[data-state=jump] #basket { visibility:hidden; }
+#lesson #pads[data-mode=syllables] button { font-size:clamp(20px,min(6vw,7vh),48px); }
+@media (max-height:510px) {
+    #bunch:not(:empty) { top:32%; right:5%; width:90%; font-size:14px; }
+}
+@media (max-width:470px) {
+    #bunch:not(:empty) { font-size:13px; }
+    #question { font-size:clamp(21px,6.5vw,28px); }
+}

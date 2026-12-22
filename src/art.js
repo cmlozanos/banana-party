@@ -20,15 +20,17 @@ export function addJungle(scene) {
         const { width, height } = scene.scale.gameSize;
         const pixelScale = Math.min(1, 1024 / Math.max(width, height));
         const w = Math.round(width * pixelScale), h = Math.round(height * pixelScale);
+        const world = scene.registry.get('world') || 0;
         const dark = FamilyV2.theme() === 'dark';
         const texture = scene.textures.exists('jungle') ? scene.textures.get('jungle')
             : scene.textures.createCanvas('jungle', w, h);
-        if (texture.width !== w || texture.height !== h || texture.dark !== dark) {
+        if (texture.width !== w || texture.height !== h || texture.dark !== dark || texture.world !== world) {
             texture.setSize(w, h);
             const ctx = texture.getContext();
             ctx.save();
             ctx.scale(w / 800, h / 600);
-            paintJungle(ctx, dark);
+            paintJungle(ctx, dark, world);
+            texture.world = world;
             ctx.restore();
             texture.dark = dark;
             texture.refresh();
@@ -36,9 +38,11 @@ export function addJungle(scene) {
         jungle.setTexture('jungle').setDisplaySize(width, height);
     }
     refresh();
+    scene.registry.events.on('changedata-world', refresh);
     scene.scale.on('resize', refresh);
     window.addEventListener('familyv2:appearance', refresh);
     scene.events.once('shutdown', () => {
+        scene.registry.events.off('changedata-world', refresh);
         scene.scale.off('resize', refresh);
         window.removeEventListener('familyv2:appearance', refresh);
     });
@@ -47,6 +51,7 @@ export function addJungle(scene) {
             paintTexture(scene, 'mono-' + pose, PLAYER.WIDTH, PLAYER.HEIGHT, ctx => paintMonkey(ctx, pose));
         }
         paintTexture(scene, ASSETS.TEXTURE_BANANA, 40, 60, paintBanana);
+        paintTexture(scene, 'lesson-ledge', 250, 50, ctx => paintLedge(ctx, 250, LEVELS.LEVEL_COLORS[0]));
         paintTexture(scene, 'goal', LEVELS.GOAL_SIZE, LEVELS.GOAL_SIZE, paintGoal);
     }
 }

@@ -3,10 +3,14 @@ const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
+const { checkExpedition } = require('./expedition-check.cjs');
 const { checkTouchUI } = require('./touch-check.cjs');
 const root = path.resolve(__dirname, '..');
 async function startLevel(page) {
     await page.waitForFunction(() => __capturedGame.scene.isActive('LevelSelectMenu'));
+    await page.tap('[data-mode=classic]');
+    await page.tap('#pick-level');
+    await page.waitForFunction(() => __capturedGame.scene.getScene('LevelSelectMenu').levelButtons?.[0].zone.active);
     const scene = await page.evaluate(() => { const z=__capturedGame.scene.getScene('LevelSelectMenu').levelButtons[0].zone; return {x:z.x/__capturedGame.scale.width,y:z.y/__capturedGame.scale.height}; });
     const canvasBox = await page.locator('#game-container canvas').boundingBox();
     await page.touchscreen.tap(canvasBox.x+scene.x*canvasBox.width,canvasBox.y+scene.y*canvasBox.height);
@@ -264,6 +268,7 @@ async function solve(page) {
             await page.touchscreen.tap(area.x+last.x*area.width, area.y+last.y*area.height);
             await page.waitForSelector('#mission');
             assert.equal(await page.textContent('#stage'), 'Nivel 50');
+            if (viewport.width === 1280) await checkExpedition(page);
             assert.deepEqual(errors,[]);
             await context.close();
             console.log('PASS',viewport.width+'x'+viewport.height, 'entry/layout/rotation/touch/keyboard/10min/pause/resume/offline');
