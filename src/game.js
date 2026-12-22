@@ -826,7 +826,11 @@ if (!window.LearningGate || !window.Phaser) {
         } else { resetInput(); if (!previouslyPaused) game.resume(); }
     }
     FamilyV2.register({
-        home() { resetInput(); game.scene.start('LevelSelectMenu'); },
+        home() {
+            resetInput();
+            const level = game.scene.getScene('BananaPartyGame');
+            if (level && level.scene.isActive()) level.scene.start('LevelSelectMenu');
+        },
         pause() { if (!familyPaused && !gatePaused) previouslyPaused = game.isPaused; familyPaused = true; syncPause(); },
         resume() { familyPaused = false; syncPause(); }
     });

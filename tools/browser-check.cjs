@@ -13,6 +13,20 @@ async function startLevel(page) {
     await page.waitForFunction(() => __capturedGame.scene.isActive('BananaPartyGame'));
     await page.locator('#touch-controls').waitFor({state:'visible'});
 }
+async function checkHome(page) {
+    const url = page.url();
+    const points = await page.evaluate(() => FamilyV2.read().points);
+    for (let tap = 0; tap < 2; tap++) {
+        await page.locator('family-v2-shell #home').tap();
+        await page.waitForFunction(() => __capturedGame.scene.isActive('LevelSelectMenu'));
+        assert.deepEqual(await page.evaluate(() => __capturedGame.scene.getScenes(true).map(scene => scene.sys.settings.key)), ['LevelSelectMenu']);
+        assert.equal(await page.isVisible('#touch-controls'), false);
+        assert.equal(page.url(), url);
+        assert.equal(await page.evaluate(() => FamilyV2.read().points), points);
+    }
+    await startLevel(page);
+    assert.equal(await page.evaluate(() => __capturedGame.scene.isActive('LevelSelectMenu')), false);
+}
 async function checkControlsLayout(page, stage) {
     const viewport = page.viewportSize(), size = viewport.height <= 440 ? 54 : 64;
     const label = viewport.width+'x'+viewport.height+' '+stage;
@@ -158,14 +172,12 @@ async function solve(page) {
             assert.deepEqual(await page.evaluate(() => {const s=__capturedGame.scene.getScene('BananaPartyGame').player.sprite;return [s.x,s.y];}),locked);
             await solve(page);
             await page.waitForFunction(() => !__capturedGame.isPaused);
+            await checkHome(page);
             await page.evaluate(async () => {await navigator.serviceWorker.ready;});
             await page.waitForFunction(() => !!navigator.serviceWorker.controller);
             await context.setOffline(true); await page.reload(); await page.locator('#learning-gate').waitFor(); await solve(page);
-            const ownUrl = page.url();
-            await page.locator('family-v2-shell #home').click();
-            await page.waitForFunction(() => __capturedGame.scene.isActive('LevelSelectMenu'));
-            assert.equal(page.url(), ownUrl, 'Home stays in this game');
             await startLevel(page);
+            await checkHome(page);
             await checkControlsLayout(page, 'offline reload');
             assert.deepEqual(errors,[]);
             await context.close();
