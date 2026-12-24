@@ -536,7 +536,13 @@ if (!window.LearningGate || !window.Phaser) {
         if (locked) {
             if (!game.isPaused) game.pause();
             resetInput();
-        } else { resetInput(); if (!previouslyPaused) game.resume(); }
+        } else {
+            resetInput();
+            if (!previouslyPaused) {
+                game.resume();
+                if (game.scene.isActive('BananaPartyGame')) game.canvas.focus({preventScroll:true});
+            }
+        }
     }
     FamilyV2.register({
         home() {

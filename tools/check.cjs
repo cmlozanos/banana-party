@@ -60,11 +60,15 @@ assert.equal(collision.call({player:{sprite:player}},player,{body:{}}),true,'fal
 console.log('PASS one-way platform callback with actual Phaser argument shape');
 
 // A tap can begin and end between render frames. Jump must survive until consumed.
-const handlers = {}, button = {dataset:{control:'jump'},classList:{add(){},remove(){}},setPointerCapture(){},addEventListener(type,fn){handlers[type]=fn;}};
+const handlers = {}, button = {dataset:{control:'jump'},classList:{toggle(){}},setPointerCapture(){},addEventListener(type,fn){handlers[type]=fn;}};
 const controls = fs.readFileSync('src/controls.js','utf8').replace(/^export /gm,'');
-const inputScope = {Map,window:{addEventListener(){}},document:{querySelectorAll(){return [button];},addEventListener(){}}};
+const inputScope = {Map,window:{addEventListener(type,fn){handlers[type]=fn;}},document:{querySelectorAll(){return [button];},addEventListener(){}}};
 vm.createContext(inputScope);vm.runInContext(controls+';this.input=touchInput;',inputScope);
-handlers.pointerdown({pointerId:1,preventDefault(){}});handlers.pointerup({pointerId:1});
+handlers.pointerdown({pointerId:1,preventDefault(){}});handlers.pointerup({pointerId:1,type:'pointerup'});
 assert.equal(inputScope.input.jump,true,'quick released tap is queued');
 vm.runInContext('clearControls();',inputScope);assert.equal(inputScope.input.jump,false,'pauses clear queued input');
 console.log('PASS quick jump tap queue and pause input reset');
+
+handlers.pointerdown({pointerId:2,preventDefault(){}});
+handlers.pointercancel({pointerId:2,type:'pointercancel'});
+assert.equal(inputScope.input.jump,false,'a cancelled jump is not a quick tap');

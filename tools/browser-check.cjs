@@ -68,6 +68,33 @@ async function checkControlsLayout(page, stage) {
     }
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), label+' no document overflow');
 }
+async function checkRecovery(page, context) {
+    await page.waitForFunction(() => __capturedGame.scene.getScene('BananaPartyGame').player.isGrounded);
+    const client = await context.newCDPSession(page);
+    const point = async (action,id) => {
+        const b = await page.locator(`[data-control=${action}]`).boundingBox();
+        return {id,x:b.x+b.width/2,y:b.y+b.height/2};
+    };
+    const left = await point('left',1), right = await point('right',1), jump = await point('jump',2);
+    const send = (type,touchPoints) => client.send('Input.dispatchTouchEvent',{type,touchPoints});
+    const moving = (axis, sign) => page.waitForFunction(([axis,sign]) =>
+        __capturedGame.scene.getScene('BananaPartyGame').player.sprite.body.velocity[axis]*sign>10,
+        [axis,sign], {timeout:1500});
+    try {
+        await send('touchStart',[left]);
+        await moving('x',-1);
+        await send('touchMove',[right]);
+        await moving('x',1);
+        await send('touchStart',[right,jump]);
+        await moving('y',-1);
+        await moving('x',1);
+        await send('touchCancel',[]);
+        assert.equal(await page.locator('#touch-controls .pressed').count(),0);
+        await send('touchStart',[left]);
+        await moving('x',-1);
+        await send('touchEnd',[]);
+    } finally { await client.detach(); }
+}
 async function checkLanding(page) {
     await page.waitForFunction(() => __capturedGame.scene.getScene('BananaPartyGame').player.isGrounded);
     await page.tap('[data-control=jump]');
@@ -188,9 +215,6 @@ async function solve(page) {
             const releasedX=await page.evaluate(()=>__capturedGame.scene.getScene('BananaPartyGame').player.sprite.x);
             await page.waitForTimeout(160);
             assert(await page.evaluate(held=>Math.abs(__capturedGame.scene.getScene('BananaPartyGame').player.sprite.body.velocity.x)<Math.abs(held)/2,heldVelocity),'touch release restores existing friction instead of holding movement');
-            // A canvas is not focusable by default: explicitly return focus to the
-            // production game surface rather than the shell's isolated keyboard scope.
-            await page.locator('#game-container canvas').evaluate(node => { node.tabIndex=0; node.focus(); });
             await page.keyboard.down('ArrowLeft');await page.waitForTimeout(120);await page.keyboard.up('ArrowLeft');
             assert(await page.evaluate(old=>__capturedGame.scene.getScene('BananaPartyGame').player.sprite.x<old,releasedX),'keyboard still moves');
             await page.setViewportSize({width:viewport.height,height:viewport.width});
@@ -247,6 +271,16 @@ async function solve(page) {
             assert.deepEqual(await page.evaluate(() => {const s=__capturedGame.scene.getScene('BananaPartyGame').player.sprite;return [s.x,s.y];}),locked);
             await solve(page);
             await page.waitForFunction(() => !__capturedGame.isPaused);
+            await checkRecovery(page, context);
+            if (viewport.width === 1280) {
+                // Exercise another ten-minute lock while the game is already paused.
+                await page.locator('family-v2-shell #adults').click();
+                await page.evaluate(() => {window.__testOffset+=600001;});
+                await page.locator('#learning-gate').waitFor();
+                await solve(page);
+                await page.waitForFunction(() => !__capturedGame.isPaused);
+                await checkRecovery(page, context);
+            }
             await checkHome(page);
             await page.evaluate(async () => {await navigator.serviceWorker.ready;});
             await page.waitForFunction(() => !!navigator.serviceWorker.controller);
